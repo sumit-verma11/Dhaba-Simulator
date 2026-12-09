@@ -2,13 +2,16 @@ name: Fetch Poly Haven assets
 
 # Downloads CC0 textures/HDRIs from Poly Haven on GitHub's servers and commits them,
 # because Claude's cloud sessions cannot reach polyhaven.com directly.
-# Run from the Actions tab, or Claude triggers it with a list of asset IDs.
+#
+# Each entry in `assets` is either an exact Poly Haven ID or `slot=keyword`.
+# With `slot=keyword`, the most-downloaded asset whose ID contains the keyword is picked
+# and saved under the slot name, e.g. `walls=brick` -> assets-src/textures/walls/.
 
 on:
   workflow_dispatch:
     inputs:
       assets:
-        description: 'Space-separated Poly Haven asset IDs (e.g. "brick_wall_006 corrugated_iron rocky_trail")'
+        description: 'Space-separated IDs or slot=keyword pairs (e.g. "walls=brick roof=corrugated")'
         required: true
       type:
         description: 'textures or hdris'
@@ -33,21 +36,34 @@ jobs:
           TYPE: ${{ inputs.type }}
           RES: ${{ inputs.resolution }}
         run: |
-          set -euo pipefail
-          for id in $ASSETS; do
-            files=$(curl -sf "https://api.polyhaven.com/files/$id")
-            if [ "$TYPE" = "hdris" ]; then
-              dir="assets-src/hdris"; mkdir -p "$dir"
-              url=$(echo "$files" | jq -r --arg r "$RES" '.hdri[$r].hdr.url')
-              curl -sfL "$url" -o "$dir/${id}_${RES}.hdr"
+          set -uo pipefail
+          api_type=$([ "$TYPE" = "hdris" ] && echo hdris || echo textures)
+          curl -sf "https://api.polyhaven.com/assets?t=$api_type" -o /tmp/catalog.json
+          mkdir -p "assets-src/$TYPE"
+          manifest="assets-src/$TYPE/manifest.json"
+          [ -f "$manifest" ] || echo '{}' > "$manifest"
+          for entry in $ASSETS; do
+            if [[ "$entry" == *=* ]]; then
+              slot="${entry%%=*}"; kw="${entry#*=}"
+              id=$(jq -r --arg kw "$kw" 'to_entries | map(select(.key | contains($kw))) | sort_by(-.value.download_count) | .[0].key // empty' /tmp/catalog.json)
             else
-              dir="assets-src/textures/$id"; mkdir -p "$dir"
+              slot="$entry"; id="$entry"
+            fi
+            if [ -z "$id" ]; then echo "::warning::No asset found for $entry"; continue; fi
+            files=$(curl -sf "https://api.polyhaven.com/files/$id") || { echo "::warning::Missing $id"; continue; }
+            if [ "$TYPE" = "hdris" ]; then
+              url=$(echo "$files" | jq -r --arg r "$RES" '.hdri[$r].hdr.url')
+              curl -sfL "$url" -o "assets-src/hdris/${slot}.hdr"
+            else
+              dir="assets-src/textures/$slot"; rm -rf "$dir"; mkdir -p "$dir"
               for map in Diffuse nor_gl Rough AO; do
                 url=$(echo "$files" | jq -r --arg m "$map" --arg r "$RES" '.[$m][$r].jpg.url // empty')
-                [ -n "$url" ] && curl -sfL "$url" -o "$dir/${id}_${map}_${RES}.jpg"
+                [ -n "$url" ] && curl -sfL "$url" -o "$dir/${map}.jpg"
               done
             fi
-            echo "- $id (Poly Haven, CC0) https://polyhaven.com/a/$id" >> CREDITS.md
+            tmp=$(mktemp); jq --arg s "$slot" --arg i "$id" '.[$s] = $i' "$manifest" > "$tmp" && mv "$tmp" "$manifest"
+            grep -q "/a/$id)" CREDITS.md || echo "- [$id](https://polyhaven.com/a/$id) — Poly Haven, CC0" >> CREDITS.md
+            echo "$slot -> $id"
           done
       - name: Commit
         env:
