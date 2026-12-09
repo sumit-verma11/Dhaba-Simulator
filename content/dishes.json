@@ -1,0 +1,5 @@
+{
+  "chai": { "name": "Chai", "price": 10 },
+  "roti": { "name": "Tandoori roti", "price": 8 },
+  "dal": { "name": "Dal", "price": 30 }
+}

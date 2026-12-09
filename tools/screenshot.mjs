@@ -13,6 +13,7 @@ const SHOTS = [
   { name: 'night', hour: 21 },
   { name: 'kitchen', hour: 10, spawn: 'kitchen' },
   { name: 'kitchen-night', hour: 20.5, spawn: 'kitchen' },
+  { name: 'tandoor', hour: 11, spawn: 'tandoor' },
 ];
 
 mkdirSync(OUT, { recursive: true });

@@ -1,6 +1,6 @@
-// Plays one full round of chai in headless Chrome by driving the game store,
-// then checks the result and saves screenshots of the brewing stages.
-// Usage: npm run build && node tools/e2e-chai.mjs
+// Plays one full service in headless Chrome by driving the game store:
+// a trucker orders chai, 2 roti and dal; we cook everything, serve it, and check he pays.
+// Usage: npm run build && npm run e2e
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
@@ -22,49 +22,78 @@ const browser = await chromium.launch({
 });
 const errors = [];
 let failed = false;
+const check = (ok, msg) => {
+  if (!ok) {
+    failed = true;
+    console.error('FAIL: ' + msg);
+  } else console.log('ok: ' + msg);
+};
+
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto(`http://localhost:${PORT}/?shot&hour=9&spawn=kitchen`);
+  await page.goto(`http://localhost:${PORT}/?shot&hour=13&spawn=seating`);
   await page.waitForTimeout(5000);
   const game = (fn, arg) => page.evaluate(fn, arg);
-  const use = (...targets) => game((ts) => ts.forEach((t) => window.__game.getState().use(t)), targets);
+  const use = (...targets) => game((ts) => ts.forEach((t) => window.__game.getState().use(t, 0.5)), targets);
   // Advance the simulation in fixed 0.1 s steps (independent of the frame rate) until cond holds.
   const until = async (cond, label) => {
     const ok = await page.evaluate((src) => {
-      const check = new Function('return (' + src + ')()');
-      for (let i = 0; i < 2000; i++) {
-        if (check()) return true;
+      const test = new Function('return (' + src + ')()');
+      for (let i = 0; i < 4000; i++) {
+        if (test()) return true;
         window.__game.getState().tick(0.1);
       }
       return false;
     }, cond.toString());
     if (!ok) throw new Error(`simulation never reached: ${label}`);
-    await page.waitForTimeout(400); // let a frame render the new state
+    await page.waitForTimeout(300);
   };
 
-  await game(() => window.__game.getState().setPlaying(true));
+  await game(() => {
+    const g = window.__game.getState();
+    g.setPlaying(true);
+    // no random arrivals during the test
+    window.__game.setState({ kitchen: { ...g.kitchen, diner: { ...g.kitchen.diner, nextArrivalMin: 1e9 } } });
+    window.__game.getState().spawnCustomer({ chai: 1, roti: 2, dal: 1 });
+  });
+  await until(() => window.__game.getState().kitchen.diner.customers[0]?.phase === 'waiting', 'customer seated');
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: 'screenshots/customer-waiting.png' });
+
+  // chai
   await use('water', 'patila', 'leaves', 'patila', 'ginger', 'patila', 'sugar', 'patila', 'knob');
   await until(() => window.__game.getState().kitchen.pan.brewSec >= 4, 'brewing');
-  await page.screenshot({ path: 'screenshots/chai-brewing.png' });
   await use('milk', 'patila');
-  for (let boil = 0; boil < 2; boil++) {
-    await until(() => window.__game.getState().kitchen.pan.boilSec >= 1, `boil ${boil + 1}`);
-    if (boil === 0) await page.screenshot({ path: 'screenshots/chai-rising.png' });
-    await use('knob');
-    if (boil === 0) {
-      await until(() => window.__game.getState().kitchen.pan.temp < 92, 'settling');
-      await use('knob');
-    }
-  }
-  await use('glasses', 'patila', 'counter');
+  await until(() => window.__game.getState().kitchen.pan.boilSec >= 1, 'first rise');
+  await use('knob');
+  await until(() => window.__game.getState().kitchen.pan.temp < 92, 'settling');
+  await use('knob');
+  await until(() => window.__game.getState().kitchen.pan.boilSec >= 1, 'second rise');
+  await use('knob', 'glasses', 'patila', 'seat0');
+
+  // roti: clap two dough balls in, wait till golden
+  for (let i = 0; i < 2; i++) await use('dough', 'tandoor', 'tandoor', 'tandoor', 'tandoor');
+  await until(() => window.__game.getState().kitchen.tandoor.rotis.every((r) => r.doneness >= 80), 'rotis golden');
+  // dal with tadka, assemble the thali, serve
+  await use('tadka', 'thalis', 'tandoor', 'tandoor', 'dal_pot');
+  const held = await game(() => window.__game.getState().kitchen.held);
+  check(held?.kind === 'thali' && held.roti.length === 2 && held.dal === 92, 'thali has 2 roti and tadka dal');
+  await use('seat0');
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: 'screenshots/customer-eating.png' });
+
+  await until(() => window.__game.getState().kitchen.diner.stats.served === 1, 'customer paid');
   const k = await game(() => window.__game.getState().kitchen);
-  console.log(`cash ₹${k.cash}, sold ${k.chaiSold}, cups left ${k.pan.cupsLeft}`);
-  if (k.chaiSold !== 1 || k.cash !== 2015) {
-    failed = true;
-    console.error('Expected one perfect chai sold for ₹15');
-  }
-  await page.screenshot({ path: 'screenshots/chai-served.png' });
+  console.log(`cash ₹${k.cash}, served ${k.diner.stats.served}, earned ₹${k.diner.stats.earned}`);
+  check(k.diner.stats.earned >= 56, 'paid at least full price (₹56)');
+  check(k.diner.stats.angry === 0, 'nobody left angry');
+
+  // end of day report
+  await game(() => window.__game.setState({ minutes: 26 * 60 - 0.1 }));
+  await until(() => window.__game.getState().report !== null, 'day report');
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: 'screenshots/day-report.png' });
 } finally {
   await browser.close();
   server.kill();

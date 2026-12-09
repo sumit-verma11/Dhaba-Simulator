@@ -7,7 +7,7 @@ The full design lives in the "Dhaba Simulator — Game Design & Architecture Doc
 - TypeScript, Vite, React 19, React Three Fiber, drei, Rapier physics, Zustand.
 - Tests: Vitest (`npm test`). Visual check: `npm run build && npm run screenshot`
   (set `CHROME_PATH=/usr/bin/google-chrome` in Claude cloud sessions; screenshots land in `screenshots/`, git-ignored).
-- End-to-end: `npm run e2e` plays one full chai round in headless Chrome (also runs in CI).
+- End-to-end: `npm run e2e` serves a trucker a full meal (chai, roti, dal) in headless Chrome (also runs in CI).
 - Models: `npm run models` rebuilds every prop from `blender/scripts/props.py` (needs `pip install bpy`).
 - Textures: run the "Fetch Poly Haven assets" workflow (slot=keyword), `git pull`, then `npm run textures`.
 - Deploy: GitHub Actions → Cloudflare Pages on every push to `main`.
@@ -35,4 +35,4 @@ The full design lives in the "Dhaba Simulator — Game Design & Architecture Doc
 ## URL helpers (dev/testing)
 - `?hour=18.5` starts the clock at 6:30 PM.
 - `?shot` hides the start overlay and exposes the store as `window.__game` (for screenshots and e2e).
-- `?spawn=kitchen` starts at the chai stove.
+- `?spawn=kitchen|tandoor|seating` picks the starting viewpoint.

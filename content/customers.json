@@ -1,0 +1,20 @@
+{
+  "trucker": {
+    "name": "Trucker",
+    "patienceSec": 100,
+    "orders": [
+      { "weight": 4, "order": { "chai": 1, "roti": 0, "dal": 0 } },
+      { "weight": 3, "order": { "chai": 0, "roti": 2, "dal": 1 } },
+      { "weight": 2, "order": { "chai": 1, "roti": 3, "dal": 1 } },
+      { "weight": 1, "order": { "chai": 0, "roti": 4, "dal": 1 } }
+    ],
+    "arrivalsPerGameHour": [
+      { "from": 5, "to": 9, "rate": 2.5 },
+      { "from": 9, "to": 12, "rate": 1.2 },
+      { "from": 12, "to": 15, "rate": 2.5 },
+      { "from": 15, "to": 19, "rate": 1.2 },
+      { "from": 19, "to": 23, "rate": 3 },
+      { "from": 23, "to": 26, "rate": 1.5 }
+    ]
+  }
+}

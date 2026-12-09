@@ -117,7 +117,92 @@ def charpai():
     export('charpai.glb')
 
 
-PROPS = {f.__name__: f for f in (tandoor, patila, chai_glass, thali, gas_stove, gas_cylinder, milk_can, charpai)}
+def paraat():
+    """Wide steel paraat with atta dough balls."""
+    steel = material('steel', **STEEL)
+    dough = material('dough', '#e9d3a6', roughness=0.9)
+    lathe('paraat', [(0.0, 0.0), (0.22, 0.0), (0.26, 0.02), (0.29, 0.07), (0.3, 0.075),
+                     (0.285, 0.075), (0.25, 0.025), (0.0, 0.01)], steel, segments=40)
+    spots = [(0, 0), (0.1, 0.03), (-0.09, 0.06), (0.04, -0.1), (-0.06, -0.08), (0.14, -0.06), (-0.15, -0.01)]
+    for i, (x, y) in enumerate(spots):
+        b = lathe(f'ball{i}', [(0.0, 0.0), (0.03, 0.004), (0.042, 0.025), (0.035, 0.045), (0.0, 0.05)],
+                  dough, segments=16)
+        b.location = (x, y, 0.012)
+    export('paraat.glb')
+
+
+def handi():
+    """Brass dal handi with a ladle resting inside."""
+    brass = material('brass', '#b5863a', roughness=0.35, metallic=1.0)
+    dal = material('dal_surface', '#c9902e', roughness=0.6)
+    lathe('pot', [(0.0, 0.0), (0.12, 0.0), (0.22, 0.06), (0.25, 0.15), (0.22, 0.25), (0.17, 0.29),
+                  (0.18, 0.31), (0.165, 0.31), (0.155, 0.29), (0.0, 0.28)], brass, segments=36)
+    cylinder('surface', 0.2, 0.01, (0, 0, 0.24), dal)
+    steel = material('steel', **STEEL)
+    box('ladle_handle', (0.02, 0.32, 0.012), (0.05, 0.1, 0.36), steel).rotation_euler = (math.radians(35), 0, 0)
+    export('handi.glb')
+
+
+def chulha():
+    """Clay chulha (U-shaped stove) with glowing embers."""
+    clay = material('clay', **CLAY)
+    soot = material('soot', **SOOT)
+    ember = material('embers', '#ff5a10', roughness=1.0, emission='#ff3a00', strength=4.0)
+    box('back', (0.5, 0.1, 0.32), (0, 0.2, 0.16), clay, bevel=0.03)
+    box('left', (0.1, 0.5, 0.32), (-0.2, 0, 0.16), clay, bevel=0.03)
+    box('right', (0.1, 0.5, 0.32), (0.2, 0, 0.16), clay, bevel=0.03)
+    box('floor', (0.3, 0.4, 0.04), (0, 0, 0.02), soot)
+    for i, (x, y) in enumerate([(-0.05, -0.05), (0.06, 0.02), (0, 0.08)]):
+        box(f'ember{i}', (0.08, 0.05, 0.04), (x, y, 0.06), ember)
+    export('chulha.glb')
+
+
+def trucker(sitting=False):
+    """Stylised trucker. Materials named 'turban' and 'kurta' are recoloured per customer in the game."""
+    skin = material('skin', '#9c6a45', roughness=0.7)
+    kurta = material('kurta', '#3d6fb6', roughness=0.85)
+    pajama = material('pajama', '#e9e4d8', roughness=0.9)
+    turban = material('turban', '#e67e22', roughness=0.8)
+    beard = material('beard', '#2b2420', roughness=1.0)
+    shoe = material('shoe', '#2e2620', roughness=0.8)
+    hip = 0.5 if sitting else 0.92
+    # legs
+    for side in (-0.09, 0.09):
+        if sitting:
+            box(f'thigh{side}', (0.13, 0.42, 0.13), (side, -0.2, hip), pajama, bevel=0.03)
+            box(f'shin{side}', (0.11, 0.11, 0.46), (side, -0.4, hip - 0.24), pajama, bevel=0.03)
+            box(f'shoe{side}', (0.11, 0.22, 0.07), (side, -0.45, 0.035), shoe, bevel=0.02)
+        else:
+            box(f'leg{side}', (0.12, 0.12, 0.88), (side, 0, 0.47), pajama, bevel=0.03)
+            box(f'shoe{side}', (0.11, 0.22, 0.07), (side, -0.04, 0.035), shoe, bevel=0.02)
+    # kurta torso (long, flared at the hem)
+    hem = hip - (0.08 if sitting else 0.32)
+    lathe('kurta', [(0.0, hem), (0.24, hem), (0.2, hip + 0.1), (0.21, hip + 0.4), (0.19, hip + 0.55),
+                    (0.08, hip + 0.6), (0.0, hip + 0.6)], kurta, segments=20).scale = (1, 0.72, 1)
+    # arms resting on the thighs when sitting, hanging when standing
+    for side in (-0.25, 0.25):
+        arm = box(f'arm{side}', (0.09, 0.09, 0.5), (side, -0.06 if sitting else 0, hip + 0.3), kurta, bevel=0.03)
+        if sitting:
+            arm.rotation_euler = (math.radians(35), 0, 0)
+        box(f'hand{side}', (0.08, 0.08, 0.09), (side, -0.24 if sitting else 0, hip + (0.08 if sitting else 0.02)), skin, bevel=0.03)
+    # head, beard and turban
+    head_z = hip + 0.72
+    lathe('neck', [(0.0, hip + 0.58), (0.055, hip + 0.58), (0.055, hip + 0.66), (0.0, hip + 0.66)], skin, segments=12)
+    lathe('head', [(0.0, head_z - 0.11), (0.07, head_z - 0.1), (0.1, head_z - 0.03), (0.1, head_z + 0.05),
+                   (0.07, head_z + 0.1), (0.0, head_z + 0.11)], skin, segments=20)
+    lathe('beard', [(0.0, head_z - 0.17), (0.06, head_z - 0.15), (0.095, head_z - 0.06), (0.0, head_z - 0.06)],
+          beard, segments=16).location = (0, -0.03, 0)
+    lathe('turban', [(0.0, head_z + 0.02), (0.112, head_z + 0.0), (0.125, head_z + 0.07), (0.12, head_z + 0.14),
+                     (0.08, head_z + 0.19), (0.0, head_z + 0.2)], turban, segments=20)
+    export('trucker_sit.glb' if sitting else 'trucker.glb')
+
+
+def trucker_sit():
+    trucker(sitting=True)
+
+
+PROPS = {f.__name__: f for f in (tandoor, patila, chai_glass, thali, gas_stove, gas_cylinder, milk_can, charpai,
+                                  paraat, handi, chulha, trucker, trucker_sit)}
 
 if __name__ == '__main__':
     names = sys.argv[1:] or list(PROPS)

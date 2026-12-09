@@ -1,5 +1,8 @@
 import { CuboidCollider, RigidBody } from '@react-three/rapier';
 import { ChaiStation, Model } from './ChaiStation';
+import { Customers } from './Customers';
+import { SEATS } from './layout';
+import { RotiDalStation } from './RotiDalStation';
 import { Interactable } from './Interaction';
 import { usePbr } from './materials';
 import { palette } from './palette';
@@ -19,16 +22,6 @@ function Charpai({ position, rotation = 0 }: { position: Vec3; rotation?: number
         <boxGeometry args={[0.35, 0.04, 1.0]} />
         <meshStandardMaterial color={palette.wood} roughness={0.7} />
       </mesh>
-    </RigidBody>
-  );
-}
-
-function Tandoor({ position }: { position: Vec3 }) {
-  return (
-    <RigidBody type="fixed" colliders={false} position={position}>
-      <CuboidCollider args={[0.6, 0.5, 0.6]} position={[0, 0.5, 0]} />
-      <Model name="tandoor" />
-      <pointLight position={[0, 1.4, 0]} color="#ff7a30" intensity={3} distance={4} />
     </RigidBody>
   );
 }
@@ -105,25 +98,24 @@ export function Dhaba() {
         </mesh>
       </RigidBody>
 
-      {/* serving counter: serve chai here */}
+      {/* serving counter with the stack of thalis */}
       <RigidBody type="fixed" colliders="cuboid">
         <mesh position={[-2, 0.6, 1.2]} castShadow receiveShadow material={plasterCounter}>
           <boxGeometry args={[6, 0.8, 0.7]} />
         </mesh>
       </RigidBody>
-      <Interactable target="counter" position={[-2, 1.02, 1.2]}>
-        <mesh receiveShadow>
-          <boxGeometry args={[6.05, 0.04, 0.75]} />
-          <meshStandardMaterial color="#4a4a47" roughness={0.4} />
-        </mesh>
-        {/* stacked steel thalis */}
-        {[0, 1, 2, 3, 4].map((i) => (
-          <Model key={i} name="thali" position={[-2.4, 0.02 + i * 0.03, 0]} />
+      <mesh position={[-2, 1.02, 1.2]} receiveShadow>
+        <boxGeometry args={[6.05, 0.04, 0.75]} />
+        <meshStandardMaterial color="#4a4a47" roughness={0.4} />
+      </mesh>
+      <Interactable target="thalis" position={[0.4, 1.04, 1.2]}>
+        {[0, 1, 2, 3, 4, 5].map((i) => (
+          <Model key={i} name="thali" position={[0, i * 0.03, 0]} />
         ))}
       </Interactable>
 
       <ChaiStation />
-      <Tandoor position={[3, 0.2, 4]} />
+      <RotiDalStation />
 
       {/* corrugated tin roof on posts, sloping toward the highway */}
       {[-7.6, -2.5, 2.5, 7.6].map((x) => (
@@ -148,10 +140,10 @@ export function Dhaba() {
       <TubeLight position={[-3, 2.95, 4.2]} />
 
       {/* seating */}
-      <Charpai position={[-5, 0.2, -2.5]} />
-      <Charpai position={[-1.5, 0.2, -3]} rotation={0.1} />
-      <Charpai position={[2.5, 0.2, -2.5]} rotation={-0.08} />
-      <Charpai position={[5.8, 0.2, -1]} rotation={Math.PI / 2} />
+      {SEATS.map((seat, i) => (
+        <Charpai key={i} position={[seat.x, 0.2, seat.z]} rotation={seat.rot} />
+      ))}
+      <Customers />
 
       <Tree position={[11, 0, -3]} />
     </group>

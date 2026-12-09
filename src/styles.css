@@ -171,3 +171,133 @@ body,
 .recipe-collapsed {
   font-size: 13px;
 }
+
+.hud-top .angry {
+  color: #ff8a80;
+}
+
+.recipe b {
+  display: block;
+  margin-top: 4px;
+}
+
+.clap {
+  position: fixed;
+  left: 50%;
+  bottom: 90px;
+  transform: translateX(-50%);
+  width: 360px;
+  padding: 10px 16px 12px;
+  border-radius: 10px;
+  background: rgba(20, 14, 8, 0.75);
+  color: #fff4dc;
+  text-align: center;
+  pointer-events: none;
+}
+
+.clap-title {
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+.clap-bar {
+  position: relative;
+  height: 18px;
+  border-radius: 9px;
+  background: #5d4037;
+  overflow: hidden;
+}
+
+.clap-zone {
+  position: absolute;
+  left: 40%;
+  width: 20%;
+  height: 100%;
+  background: #4caf50;
+}
+
+.clap-marker {
+  position: absolute;
+  top: -2px;
+  width: 6px;
+  height: 22px;
+  margin-left: -3px;
+  background: #fff;
+  border-radius: 3px;
+}
+
+.clap-dots {
+  margin-top: 8px;
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+
+.clap-dots span {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.25);
+}
+
+.clap-dots span.hit {
+  background: #4caf50;
+}
+
+.clap-dots span.miss {
+  background: #e53935;
+}
+
+.bubble {
+  min-width: 90px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: #fffaf0;
+  color: #3b2414;
+  font: 600 14px system-ui, sans-serif;
+  text-align: center;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  pointer-events: none;
+}
+
+.bubble .patience {
+  height: 5px;
+  margin-top: 5px;
+  border-radius: 3px;
+  background: #e0d6c2;
+  overflow: hidden;
+}
+
+.bubble .patience div {
+  height: 100%;
+}
+
+.bubble.eating {
+  background: #e8f5e9;
+}
+
+.bubble.angry {
+  background: #ffebee;
+  color: #b71c1c;
+}
+
+.bubble.happy {
+  background: #fff8e1;
+  color: #8d5a00;
+}
+
+.report {
+  margin: 8px 0;
+  font-size: 18px;
+  border-collapse: collapse;
+}
+
+.report td {
+  padding: 4px 16px;
+}
+
+.report td:last-child {
+  text-align: right;
+  font-weight: 700;
+}
