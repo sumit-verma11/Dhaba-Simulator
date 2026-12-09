@@ -1,0 +1,60 @@
+name: Fetch Poly Haven assets
+
+# Downloads CC0 textures/HDRIs from Poly Haven on GitHub's servers and commits them,
+# because Claude's cloud sessions cannot reach polyhaven.com directly.
+# Run from the Actions tab, or Claude triggers it with a list of asset IDs.
+
+on:
+  workflow_dispatch:
+    inputs:
+      assets:
+        description: 'Space-separated Poly Haven asset IDs (e.g. "brick_wall_006 corrugated_iron rocky_trail")'
+        required: true
+      type:
+        description: 'textures or hdris'
+        required: true
+        default: textures
+      resolution:
+        description: '1k or 2k (never larger for the web build)'
+        required: true
+        default: 1k
+
+permissions:
+  contents: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download from the Poly Haven API
+        env:
+          ASSETS: ${{ inputs.assets }}
+          TYPE: ${{ inputs.type }}
+          RES: ${{ inputs.resolution }}
+        run: |
+          set -euo pipefail
+          for id in $ASSETS; do
+            files=$(curl -sf "https://api.polyhaven.com/files/$id")
+            if [ "$TYPE" = "hdris" ]; then
+              dir="assets-src/hdris"; mkdir -p "$dir"
+              url=$(echo "$files" | jq -r --arg r "$RES" '.hdri[$r].hdr.url')
+              curl -sfL "$url" -o "$dir/${id}_${RES}.hdr"
+            else
+              dir="assets-src/textures/$id"; mkdir -p "$dir"
+              for map in Diffuse nor_gl Rough AO; do
+                url=$(echo "$files" | jq -r --arg m "$map" --arg r "$RES" '.[$m][$r].jpg.url // empty')
+                [ -n "$url" ] && curl -sfL "$url" -o "$dir/${id}_${map}_${RES}.jpg"
+              done
+            fi
+            echo "- $id (Poly Haven, CC0) https://polyhaven.com/a/$id" >> CREDITS.md
+          done
+      - name: Commit
+        env:
+          ASSETS: ${{ inputs.assets }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add assets-src CREDITS.md
+          git commit -m "Add Poly Haven assets: $ASSETS" || echo "Nothing new"
+          git push

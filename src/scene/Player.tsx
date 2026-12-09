@@ -1,0 +1,70 @@
+import { useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
+import { PointerLockControls, useKeyboardControls } from '@react-three/drei';
+import { CapsuleCollider, RigidBody, type RapierRigidBody } from '@react-three/rapier';
+import * as THREE from 'three';
+import { useGame } from '../game/store';
+
+export type Controls = 'forward' | 'back' | 'left' | 'right' | 'sprint';
+
+export const KEY_MAP: { name: Controls; keys: string[] }[] = [
+  { name: 'forward', keys: ['KeyW', 'ArrowUp'] },
+  { name: 'back', keys: ['KeyS', 'ArrowDown'] },
+  { name: 'left', keys: ['KeyA', 'ArrowLeft'] },
+  { name: 'right', keys: ['KeyD', 'ArrowRight'] },
+  { name: 'sprint', keys: ['ShiftLeft', 'ShiftRight'] },
+];
+
+const WALK_SPEED = 3.2; // m/s
+const SPRINT_SPEED = 5.5;
+const EYE_HEIGHT = 1.6;
+export const SPAWN: [number, number, number] = [0, 1.2, -17];
+
+const forward = new THREE.Vector3();
+const side = new THREE.Vector3();
+const move = new THREE.Vector3();
+
+/** First-person player: a physics capsule that the camera rides on. */
+export function Player() {
+  const body = useRef<RapierRigidBody>(null);
+  const [, getKeys] = useKeyboardControls<Controls>();
+  const setPlaying = useGame((s) => s.setPlaying);
+
+  useFrame(({ camera }) => {
+    const rb = body.current;
+    if (!rb) return;
+    const keys = getKeys();
+    const speed = keys.sprint ? SPRINT_SPEED : WALK_SPEED;
+
+    camera.getWorldDirection(forward);
+    forward.y = 0;
+    forward.normalize();
+    side.crossVectors(forward, camera.up).normalize();
+
+    move.set(0, 0, 0);
+    if (keys.forward) move.add(forward);
+    if (keys.back) move.sub(forward);
+    if (keys.right) move.add(side);
+    if (keys.left) move.sub(side);
+    if (move.lengthSq() > 0) move.normalize().multiplyScalar(speed);
+
+    const v = rb.linvel();
+    rb.setLinvel({ x: move.x, y: v.y, z: move.z }, true);
+
+    const p = rb.translation();
+    camera.position.set(p.x, p.y + EYE_HEIGHT - 0.9, p.z);
+  });
+
+  return (
+    <>
+      <PointerLockControls
+        selector="#play-button"
+        onLock={() => setPlaying(true)}
+        onUnlock={() => setPlaying(false)}
+      />
+      <RigidBody ref={body} position={SPAWN} enabledRotations={[false, false, false]} colliders={false} friction={0}>
+        <CapsuleCollider args={[0.5, 0.35]} />
+      </RigidBody>
+    </>
+  );
+}

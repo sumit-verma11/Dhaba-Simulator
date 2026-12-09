@@ -1,0 +1,42 @@
+// Renders the built game in headless Chrome and saves screenshots.
+// Usage: npm run build && npm run screenshot
+// Env: CHROME_PATH (optional) to use a system Chrome instead of Playwright's.
+import { spawn } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
+import { chromium } from 'playwright';
+
+const PORT = 4178;
+const OUT = 'screenshots';
+const SHOTS = [
+  { name: 'morning', hour: 8 },
+  { name: 'golden-hour', hour: 17.6 },
+  { name: 'night', hour: 21 },
+];
+
+mkdirSync(OUT, { recursive: true });
+const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
+await new Promise((r) => setTimeout(r, 2500));
+
+const browser = await chromium.launch({
+  executablePath: process.env.CHROME_PATH || undefined,
+  args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+});
+const errors = [];
+try {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  for (const shot of SHOTS) {
+    await page.goto(`http://localhost:${PORT}/?shot&hour=${shot.hour}`);
+    await page.waitForTimeout(6000);
+    await page.screenshot({ path: `${OUT}/${shot.name}.png` });
+    console.log(`saved ${OUT}/${shot.name}.png`);
+  }
+} finally {
+  await browser.close();
+  server.kill();
+}
+if (errors.length) {
+  console.error('Page errors:\n' + errors.join('\n'));
+  process.exit(1);
+}

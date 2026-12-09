@@ -1,0 +1,51 @@
+import { CuboidCollider, RigidBody } from '@react-three/rapier';
+import { palette } from './palette';
+import { HIGHWAY_Z } from './Highway';
+
+// Walkable plot around the dhaba (80 x 60 m). The player cannot leave it.
+const PLOT = { minX: -40, maxX: 40, minZ: -26, maxZ: 34 };
+
+function Field({ position, size, color }: { position: [number, number]; size: [number, number]; color: string }) {
+  return (
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[position[0], -0.02, position[1]]}>
+      <planeGeometry args={size} />
+      <meshStandardMaterial color={color} roughness={1} />
+    </mesh>
+  );
+}
+
+export function Ground() {
+  const cx = (PLOT.minX + PLOT.maxX) / 2;
+  const cz = (PLOT.minZ + PLOT.maxZ) / 2;
+  const w = PLOT.maxX - PLOT.minX;
+  const d = PLOT.maxZ - PLOT.minZ;
+  return (
+    <group>
+      <RigidBody type="fixed" colliders={false}>
+        {/* walkable ground */}
+        <CuboidCollider args={[200, 0.5, 200]} position={[0, -0.5, 0]} />
+        {/* invisible plot edges (later disguised as fences, a ditch and parked trucks) */}
+        <CuboidCollider args={[w / 2, 3, 0.5]} position={[cx, 3, PLOT.minZ]} />
+        <CuboidCollider args={[w / 2, 3, 0.5]} position={[cx, 3, PLOT.maxZ]} />
+        <CuboidCollider args={[0.5, 3, d / 2]} position={[PLOT.minX, 3, cz]} />
+        <CuboidCollider args={[0.5, 3, d / 2]} position={[PLOT.maxX, 3, cz]} />
+      </RigidBody>
+
+      {/* dusty plot and the darker parking lot */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[cx, 0, cz]} receiveShadow>
+        <planeGeometry args={[w, d]} />
+        <meshStandardMaterial color={palette.dirt} roughness={1} />
+      </mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.005, (HIGHWAY_Z - 6) / 2]} receiveShadow>
+        <planeGeometry args={[50, 16]} />
+        <meshStandardMaterial color={palette.dirtDark} roughness={1} />
+      </mesh>
+
+      {/* mustard and wheat fields beyond the plot */}
+      <Field position={[0, 120]} size={[600, 180]} color={palette.mustard} />
+      <Field position={[0, -130]} size={[600, 190]} color={palette.wheat} />
+      <Field position={[-170, 0]} size={[260, 120]} color={palette.wheat} />
+      <Field position={[170, 0]} size={[260, 120]} color={palette.mustard} />
+    </group>
+  );
+}

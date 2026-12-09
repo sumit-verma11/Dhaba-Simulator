@@ -1,0 +1,23 @@
+// Shared colours for placeholder geometry. Real PBR textures replace these later.
+export const palette = {
+  dirt: '#b8946a',
+  dirtDark: '#9a7650',
+  asphalt: '#3a3a3c',
+  roadPaint: '#f2efe6',
+  mustard: '#d9b21f',
+  wheat: '#a6a04a',
+  plaster: '#d8c8a8',
+  brick: '#a4553a',
+  concrete: '#9e9a92',
+  tin: '#8a6a50',
+  wood: '#7a5536',
+  rope: '#c9ad7a',
+  clay: '#b0603c',
+  steel: '#c8ccd0',
+  leaf: '#3f6b2a',
+  bark: '#5a4030',
+  truckRed: '#c0392b',
+  truckBlue: '#2c5fa8',
+  truckYellow: '#e0a419',
+  tubeLight: '#e8fff4',
+} as const;

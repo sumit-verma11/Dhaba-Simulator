@@ -1,0 +1,34 @@
+# Highway Dhaba — project rules for Claude
+
+A first-person Indian roadside dhaba job simulator that runs in the browser.
+The full design lives in the "Dhaba Simulator — Game Design & Architecture Document" (Claude Doc).
+
+## Stack
+- TypeScript, Vite, React 19, React Three Fiber, drei, Rapier physics, Zustand.
+- Tests: Vitest (`npm test`). Visual check: `npm run build && npm run screenshot`
+  (set `CHROME_PATH=/usr/bin/google-chrome` in Claude cloud sessions; screenshots land in `screenshots/`, git-ignored).
+- Deploy: GitHub Actions → Cloudflare Pages on every push to `main`.
+
+## Layout
+- `src/game/` — pure TypeScript simulation (no React, no three.js). Everything here must be unit-testable.
+- `src/scene/` — R3F components (world, dhaba, highway, player). Read state from the store; never hold game rules here.
+- `src/ui/` — HUD, phone, menus (React DOM over the canvas).
+- `content/` — JSON data: dishes, customers, missions, dialogue, locales.
+- `blender/scripts/` — Python (bpy) scripts that build models; outputs go to `public/models/` as optimised `.glb`.
+- `tools/` — build and asset scripts.
+
+## Rules
+1. Simulation runs in the store/systems, rendering only displays it. Game logic changes need a Vitest test.
+2. New content (dishes, customers, missions) is data in `content/`, not hard-coded.
+3. Performance budget (M1 MacBook Air, 60 fps): ≤150 draw calls, ≤500k triangles, DPR ≤1.5, every asset file < 25 MiB
+   (Cloudflare Pages limit), initial download ≤30 MB. Instance repeated objects; bake lighting where possible.
+4. Assets: CC0 only (Poly Haven, Kenney, Quaternius) or made here. Record every external asset in `CREDITS.md`.
+   No real brand names, logos or licensed music.
+5. Textures at 1K–2K, compressed to KTX2; models compressed with gltf-transform. Never commit raw 4K/8K downloads.
+6. Keep characters stylised, not photoreal. Tone: warm and funny, never caricature; no religious or caste jokes.
+7. Before pushing: `npm test` and `npm run build` must pass. Check visual changes with `npm run screenshot`.
+8. Small commits with clear messages; push to `main` after each working step.
+
+## URL helpers (dev/testing)
+- `?hour=18.5` starts the clock at 6:30 PM.
+- `?shot` hides the start overlay (for screenshots).
