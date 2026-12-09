@@ -31,6 +31,7 @@ const check = (ok, msg) => {
 
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  page.setDefaultTimeout(90000);
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(`http://localhost:${PORT}/?shot&hour=13&spawn=seating`);
   await page.waitForTimeout(5000);
@@ -124,7 +125,9 @@ try {
   await fresh.goto(`http://localhost:${PORT}/?hour=7`);
   await fresh.waitForTimeout(4000);
   check((await fresh.locator('button', { hasText: 'New game' }).count()) === 1, 'start screen offers New game');
-  await fresh.screenshot({ path: 'screenshots/start-screen.png' });
+  // screenshots are for humans; a slow CI renderer must not fail the test
+  await fresh.screenshot({ path: 'screenshots/start-screen.png', timeout: 90000 }).catch((e) => console.warn('screenshot skipped:', e.message));
+  await fresh.close();
 } finally {
   await browser.close();
   server.kill();
