@@ -1,40 +1,21 @@
 import { CuboidCollider, RigidBody } from '@react-three/rapier';
+import { ChaiStation, Model } from './ChaiStation';
+import { Interactable } from './Interaction';
+import { usePbr } from './materials';
 import { palette } from './palette';
 
-// Placeholder dhaba: a tin-roofed shed with a kitchen at the back,
-// a serving area with charpais in front, and a shade tree.
-// The front faces the highway (negative Z).
+// The dhaba: a tin-roofed shed with the kitchen at the back,
+// a serving counter, and charpais in front. The front faces the highway (negative Z).
 
 type Vec3 = [number, number, number];
 
 function Charpai({ position, rotation = 0 }: { position: Vec3; rotation?: number }) {
-  const legs: [number, number][] = [
-    [-0.9, -0.42],
-    [0.9, -0.42],
-    [-0.9, 0.42],
-    [0.9, 0.42],
-  ];
   return (
     <RigidBody type="fixed" colliders={false} position={position} rotation={[0, rotation, 0]}>
       <CuboidCollider args={[1, 0.25, 0.5]} position={[0, 0.25, 0]} />
-      {/* woven top */}
-      <mesh position={[0, 0.45, 0]} castShadow receiveShadow>
-        <boxGeometry args={[1.9, 0.06, 0.9]} />
-        <meshStandardMaterial color={palette.rope} roughness={0.95} />
-      </mesh>
-      {/* frame */}
-      <mesh position={[0, 0.42, 0]} castShadow>
-        <boxGeometry args={[2.0, 0.05, 1.0]} />
-        <meshStandardMaterial color={palette.wood} roughness={0.8} />
-      </mesh>
-      {legs.map(([x, z]) => (
-        <mesh key={`${x}-${z}`} position={[x, 0.21, z]} castShadow>
-          <cylinderGeometry args={[0.05, 0.06, 0.42, 8]} />
-          <meshStandardMaterial color={palette.wood} />
-        </mesh>
-      ))}
+      <Model name="charpai" />
       {/* wooden plank laid across as a table */}
-      <mesh position={[0, 0.5, 0]} castShadow>
+      <mesh position={[0, 0.48, 0]} castShadow>
         <boxGeometry args={[0.35, 0.04, 1.0]} />
         <meshStandardMaterial color={palette.wood} roughness={0.7} />
       </mesh>
@@ -45,16 +26,8 @@ function Charpai({ position, rotation = 0 }: { position: Vec3; rotation?: number
 function Tandoor({ position }: { position: Vec3 }) {
   return (
     <RigidBody type="fixed" colliders={false} position={position}>
-      <CuboidCollider args={[0.55, 0.5, 0.55]} position={[0, 0.5, 0]} />
-      <mesh position={[0, 0.5, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[0.45, 0.55, 1.0, 24]} />
-        <meshStandardMaterial color={palette.clay} roughness={0.9} />
-      </mesh>
-      {/* glowing coals at the mouth */}
-      <mesh position={[0, 1.005, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <circleGeometry args={[0.3, 24]} />
-        <meshStandardMaterial color="#ff6a1a" emissive="#ff4a00" emissiveIntensity={2.5} />
-      </mesh>
+      <CuboidCollider args={[0.6, 0.5, 0.6]} position={[0, 0.5, 0]} />
+      <Model name="tandoor" />
       <pointLight position={[0, 1.4, 0]} color="#ff7a30" intensity={3} distance={4} />
     </RigidBody>
   );
@@ -104,53 +77,60 @@ function Tree({ position }: { position: Vec3 }) {
 }
 
 export function Dhaba() {
+  const concrete = usePbr('concrete', [4, 3]);
+  const brick = usePbr('brick', [5, 1]);
+  const plasterSide = usePbr('plaster', [1.5, 1], { tint: '#efe2c6' });
+  const plasterCounter = usePbr('plaster', [2, 0.4], { tint: '#f0d9a8' });
+  const tin = usePbr('tin', [4, 3], { roughness: 0.8 });
+
   return (
     <group>
       {/* concrete floor slab */}
       <RigidBody type="fixed" colliders="cuboid">
-        <mesh position={[0, 0.1, 0]} receiveShadow>
+        <mesh position={[0, 0.1, 0]} receiveShadow material={concrete}>
           <boxGeometry args={[16, 0.2, 12]} />
-          <meshStandardMaterial color={palette.concrete} roughness={0.9} />
         </mesh>
       </RigidBody>
 
-      {/* kitchen: back wall, two short side walls and the serving counter */}
+      {/* back wall and two short side walls */}
       <RigidBody type="fixed" colliders="cuboid">
-        <mesh position={[0, 1.5, 5.9]} castShadow receiveShadow>
+        <mesh position={[0, 1.5, 5.9]} castShadow receiveShadow material={brick}>
           <boxGeometry args={[16, 3, 0.25]} />
-          <meshStandardMaterial color={palette.brick} roughness={0.95} />
         </mesh>
-        <mesh position={[-7.9, 1.5, 3.5]} castShadow receiveShadow>
+        <mesh position={[-7.9, 1.5, 3.5]} castShadow receiveShadow material={plasterSide}>
           <boxGeometry args={[0.25, 3, 5]} />
-          <meshStandardMaterial color={palette.plaster} roughness={0.95} />
         </mesh>
-        <mesh position={[7.9, 1.5, 3.5]} castShadow receiveShadow>
+        <mesh position={[7.9, 1.5, 3.5]} castShadow receiveShadow material={plasterSide}>
           <boxGeometry args={[0.25, 3, 5]} />
-          <meshStandardMaterial color={palette.plaster} roughness={0.95} />
-        </mesh>
-        <mesh position={[-2, 0.6, 1.2]} castShadow receiveShadow>
-          <boxGeometry args={[6, 1, 0.7]} />
-          <meshStandardMaterial color={palette.plaster} roughness={0.9} />
         </mesh>
       </RigidBody>
 
-      {/* steel thalis stacked on the counter */}
-      {[0, 1, 2, 3, 4].map((i) => (
-        <mesh key={i} position={[-3.5, 1.12 + i * 0.025, 1.2]}>
-          <cylinderGeometry args={[0.18, 0.16, 0.02, 20]} />
-          <meshStandardMaterial color={palette.steel} metalness={0.9} roughness={0.25} />
+      {/* serving counter: serve chai here */}
+      <RigidBody type="fixed" colliders="cuboid">
+        <mesh position={[-2, 0.6, 1.2]} castShadow receiveShadow material={plasterCounter}>
+          <boxGeometry args={[6, 0.8, 0.7]} />
         </mesh>
-      ))}
+      </RigidBody>
+      <Interactable target="counter" position={[-2, 1.02, 1.2]}>
+        <mesh receiveShadow>
+          <boxGeometry args={[6.05, 0.04, 0.75]} />
+          <meshStandardMaterial color="#4a4a47" roughness={0.4} />
+        </mesh>
+        {/* stacked steel thalis */}
+        {[0, 1, 2, 3, 4].map((i) => (
+          <Model key={i} name="thali" position={[-2.4, 0.02 + i * 0.03, 0]} />
+        ))}
+      </Interactable>
 
+      <ChaiStation />
       <Tandoor position={[3, 0.2, 4]} />
 
-      {/* tin roof on posts, sloping toward the highway */}
+      {/* corrugated tin roof on posts, sloping toward the highway */}
       {[-7.6, -2.5, 2.5, 7.6].map((x) => (
         <Post key={x} position={[x, 1.7, -5.6]} />
       ))}
-      <mesh position={[0, 3.25, 0]} rotation={[-0.08, 0, 0]} castShadow receiveShadow>
+      <mesh position={[0, 3.25, 0]} rotation={[-0.08, 0, 0]} castShadow receiveShadow material={tin}>
         <boxGeometry args={[16.6, 0.05, 12.6]} />
-        <meshStandardMaterial color={palette.tin} metalness={0.5} roughness={0.6} />
       </mesh>
 
       {/* signboard above the front edge */}
@@ -165,7 +145,7 @@ export function Dhaba() {
 
       <TubeLight position={[-4, 2.95, -2]} />
       <TubeLight position={[4, 2.95, -2]} />
-      <TubeLight position={[0, 2.95, 3.5]} />
+      <TubeLight position={[-3, 2.95, 4.2]} />
 
       {/* seating */}
       <Charpai position={[-5, 0.2, -2.5]} />

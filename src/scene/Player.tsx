@@ -18,7 +18,14 @@ export const KEY_MAP: { name: Controls; keys: string[] }[] = [
 const WALK_SPEED = 3.2; // m/s
 const SPRINT_SPEED = 5.5;
 const EYE_HEIGHT = 1.6;
-export const SPAWN: [number, number, number] = [0, 1.2, -17];
+// Dev/test helper: ?spawn=kitchen starts at the chai stove.
+const SPAWNS = {
+  default: { at: [0, 1.2, -17] as [number, number, number], look: [0, 1.6, 0] as [number, number, number] },
+  kitchen: { at: [-2.9, 1.2, 3.7] as [number, number, number], look: [-3.0, 1.05, 5.3] as [number, number, number] },
+};
+const spawnKey = new URLSearchParams(globalThis.location?.search ?? '').get('spawn');
+export const SPAWN_POINT = spawnKey === 'kitchen' ? SPAWNS.kitchen : SPAWNS.default;
+export const SPAWN = SPAWN_POINT.at;
 
 const forward = new THREE.Vector3();
 const side = new THREE.Vector3();

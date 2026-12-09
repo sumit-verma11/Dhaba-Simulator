@@ -1,4 +1,5 @@
 import { CuboidCollider, RigidBody } from '@react-three/rapier';
+import { usePbr } from './materials';
 import { palette } from './palette';
 import { HIGHWAY_Z } from './Highway';
 
@@ -19,6 +20,8 @@ export function Ground() {
   const cz = (PLOT.minZ + PLOT.maxZ) / 2;
   const w = PLOT.maxX - PLOT.minX;
   const d = PLOT.maxZ - PLOT.minZ;
+  const dirt = usePbr('dirt', [20, 15], { tint: '#ffe9cc' });
+  const lot = usePbr('dirt', [12, 4], { tint: '#d9c2a2' });
   return (
     <group>
       <RigidBody type="fixed" colliders={false}>
@@ -32,13 +35,11 @@ export function Ground() {
       </RigidBody>
 
       {/* dusty plot and the darker parking lot */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[cx, 0, cz]} receiveShadow>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[cx, 0, cz]} receiveShadow material={dirt}>
         <planeGeometry args={[w, d]} />
-        <meshStandardMaterial color={palette.dirt} roughness={1} />
       </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.005, (HIGHWAY_Z - 6) / 2]} receiveShadow>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.005, (HIGHWAY_Z - 6) / 2]} receiveShadow material={lot}>
         <planeGeometry args={[50, 16]} />
-        <meshStandardMaterial color={palette.dirtDark} roughness={1} />
       </mesh>
 
       {/* mustard and wheat fields beyond the plot */}

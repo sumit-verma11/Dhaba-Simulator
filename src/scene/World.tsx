@@ -7,7 +7,8 @@ import { Environment } from './Environment';
 import { Ground } from './Ground';
 import { Highway } from './Highway';
 import { Dhaba } from './Dhaba';
-import { KEY_MAP, Player } from './Player';
+import { Interaction } from './Interaction';
+import { KEY_MAP, Player, SPAWN_POINT } from './Player';
 
 /** Advances the game simulation once per rendered frame. */
 function GameLoop() {
@@ -22,9 +23,9 @@ export function World() {
       <Canvas
         shadows
         dpr={[1, 1.5]}
-        camera={{ fov: 70, near: 0.1, far: 400, position: [0, 1.6, -17] }}
+        camera={{ fov: 70, near: 0.1, far: 400, position: [SPAWN_POINT.at[0], 1.6, SPAWN_POINT.at[2]] }}
         gl={{ antialias: true }}
-        onCreated={({ camera }) => camera.lookAt(0, 1.6, 0)}
+        onCreated={({ camera }) => camera.lookAt(...SPAWN_POINT.look)}
       >
         <Suspense fallback={null}>
           <Environment />
@@ -35,6 +36,7 @@ export function World() {
           </Physics>
           <Highway />
           <GameLoop />
+          <Interaction />
         </Suspense>
       </Canvas>
     </KeyboardControls>

@@ -11,11 +11,20 @@ const SHOTS = [
   { name: 'morning', hour: 8 },
   { name: 'golden-hour', hour: 17.6 },
   { name: 'night', hour: 21 },
+  { name: 'kitchen', hour: 10, spawn: 'kitchen' },
+  { name: 'kitchen-night', hour: 20.5, spawn: 'kitchen' },
 ];
 
 mkdirSync(OUT, { recursive: true });
-const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
-await new Promise((r) => setTimeout(r, 2500));
+const server = spawn('node_modules/.bin/vite', ['preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
+for (let i = 0; i < 60; i++) {
+  try {
+    await fetch(`http://localhost:${PORT}/`);
+    break;
+  } catch {
+    await new Promise((r) => setTimeout(r, 500));
+  }
+}
 
 const browser = await chromium.launch({
   executablePath: process.env.CHROME_PATH || undefined,
@@ -27,7 +36,7 @@ try {
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   for (const shot of SHOTS) {
-    await page.goto(`http://localhost:${PORT}/?shot&hour=${shot.hour}`);
+    await page.goto(`http://localhost:${PORT}/?shot&hour=${shot.hour}${shot.spawn ? `&spawn=${shot.spawn}` : ''}`);
     await page.waitForTimeout(6000);
     await page.screenshot({ path: `${OUT}/${shot.name}.png` });
     console.log(`saved ${OUT}/${shot.name}.png`);

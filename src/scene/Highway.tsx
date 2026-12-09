@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { usePbr } from './materials';
 import { palette } from './palette';
 
 export const HIGHWAY_Z = -30;
@@ -79,11 +80,11 @@ function Truck({ spec }: { spec: TruckSpec }) {
 }
 
 export function Highway() {
+  const asphalt = usePbr('asphalt', [ROAD_LENGTH / 6, 1.5]);
   return (
     <group>
-      <mesh position={[0, 0.01, HIGHWAY_Z]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+      <mesh position={[0, 0.01, HIGHWAY_Z]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow material={asphalt}>
         <planeGeometry args={[ROAD_LENGTH, 9]} />
-        <meshStandardMaterial color={palette.asphalt} roughness={0.95} />
       </mesh>
       <LaneDashes />
       {TRUCKS.map((t, i) => (

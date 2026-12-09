@@ -1,7 +1,8 @@
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Sky } from '@react-three/drei';
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { useGame } from '../game/store';
 import { sunElevation } from '../game/time';
 
@@ -15,6 +16,18 @@ export function Environment() {
   const sun = useRef<THREE.DirectionalLight>(null);
   const hemi = useRef<THREE.HemisphereLight>(null);
   const scene = useThree((s) => s.scene);
+  const gl = useThree((s) => s.gl);
+
+  // Soft studio-style reflections so steel and aluminium don't render black.
+  useEffect(() => {
+    const pmrem = new THREE.PMREMGenerator(gl);
+    const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environment = env;
+    return () => {
+      env.dispose();
+      pmrem.dispose();
+    };
+  }, [gl, scene]);
 
   const elevation = sunElevation(minutes);
   const azimuth = ((minutes % 1440) / 1440) * Math.PI * 2;
@@ -29,6 +42,7 @@ export function Environment() {
   useFrame(() => {
     if (sun.current) sun.current.intensity = 2.6 * daylight;
     if (hemi.current) hemi.current.intensity = 0.15 + 0.85 * daylight;
+    scene.environmentIntensity = 0.12 + 0.38 * daylight;
     if (scene.fog instanceof THREE.Fog) scene.fog.color.copy(nightFog).lerp(dayFog, daylight);
   });
 
