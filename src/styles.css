@@ -301,3 +301,78 @@ body,
   text-align: right;
   font-weight: 700;
 }
+
+.overlay .buttons {
+  display: flex;
+  gap: 12px;
+}
+
+.overlay button.secondary {
+  background: transparent;
+  border: 2px solid #fff4dc;
+}
+
+.mission {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  max-width: 300px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: rgba(20, 14, 8, 0.65);
+  color: #fff4dc;
+  pointer-events: none;
+}
+
+.mission-chapter {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: #f4d03f;
+}
+
+.mission-title {
+  margin-top: 3px;
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.mission-progress {
+  margin-top: 3px;
+  font-size: 13px;
+  opacity: 0.85;
+}
+
+.phone {
+  position: fixed;
+  left: 50%;
+  bottom: 150px;
+  transform: translateX(-50%);
+  width: min(560px, 90vw);
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: #1f2a24;
+  border: 2px solid #4caf50;
+  color: #f2f7f2;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  animation: toast-in 0.25s ease-out;
+}
+
+.phone-from {
+  font-weight: 700;
+  color: #8bd18f;
+  margin-bottom: 6px;
+}
+
+.phone-line {
+  font-size: 17px;
+  line-height: 1.4;
+}
+
+.phone-hint {
+  margin-top: 8px;
+  font-size: 12px;
+  opacity: 0.6;
+  text-align: right;
+}

@@ -2,6 +2,7 @@ import { Suspense } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { KeyboardControls } from '@react-three/drei';
 import { Physics } from '@react-three/rapier';
+import * as THREE from 'three';
 import { useGame } from '../game/store';
 import { Environment } from './Environment';
 import { Ground } from './Ground';
@@ -21,7 +22,7 @@ export function World() {
   return (
     <KeyboardControls map={KEY_MAP}>
       <Canvas
-        shadows
+        shadows={{ type: THREE.PCFShadowMap }}
         dpr={[1, 1.5]}
         camera={{ fov: 70, near: 0.1, far: 400, position: [SPAWN_POINT.at[0], 1.6, SPAWN_POINT.at[2]] }}
         gl={{ antialias: true }}

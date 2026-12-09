@@ -67,7 +67,7 @@ export function Player() {
   return (
     <>
       <PointerLockControls
-        selector="#play-button"
+        selector="#pointer-lock-manual" /* locking is started by HUD buttons via lockPointer() */
         onLock={() => setPlaying(true)}
         onUnlock={() => setPlaying(false)}
       />
@@ -76,4 +76,10 @@ export function Player() {
       </RigidBody>
     </>
   );
+}
+
+/** Locks the mouse to the game canvas (call from a click handler). */
+export function lockPointer() {
+  const canvas = document.querySelector('canvas');
+  void canvas?.requestPointerLock?.();
 }

@@ -3,6 +3,15 @@ import { currentClapPhase, useGame } from '../game/store';
 import { formatClock } from '../game/time';
 import { heldLabel, promptFor } from '../game/kitchen';
 import { CLAPS_NEEDED } from '../game/roti';
+import { CHAPTER_1, currentMission, progressLabel } from '../game/missions';
+import { sound } from '../audio/engine';
+import { lockPointer } from '../scene/Player';
+
+/** Starts audio (needs a user gesture) and locks the mouse to the game. */
+function play() {
+  sound.start();
+  lockPointer();
+}
 
 // Dev/test helper: ?shot hides the start overlay for screenshots.
 const SHOT_MODE = new URLSearchParams(window.location.search).has('shot');
@@ -99,9 +108,95 @@ function DayReport() {
         </tbody>
       </table>
       <p>{stats.angry === 0 ? 'Bauji would be proud.' : 'Faster tomorrow. Truckers do not wait.'}</p>
-      <button id="play-button" type="button" onClick={startNextDay}>
+      <button
+        type="button"
+        onClick={() => {
+          startNextDay();
+          play();
+        }}
+      >
         Start day {report.day + 1}
       </button>
+    </div>
+  );
+}
+
+/** Bauji on the phone. Space or Enter for the next line. */
+function Phone() {
+  const call = useGame((s) => s.call);
+  const nextLine = useGame((s) => s.nextLine);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code === 'Space' || e.code === 'Enter') {
+        e.preventDefault();
+        useGame.getState().nextLine();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+  if (!call) return null;
+  return (
+    <div className="phone" onClick={nextLine}>
+      <div className="phone-from">📞 {call.from}</div>
+      <div className="phone-line">{call.lines[call.index]}</div>
+      <div className="phone-hint">
+        {call.index + 1}/{call.lines.length} · Space to continue
+      </div>
+    </div>
+  );
+}
+
+function MissionTracker() {
+  const missions = useGame((s) => s.missions);
+  const m = currentMission(missions);
+  return (
+    <div className="mission">
+      <div className="mission-chapter">{CHAPTER_1.title}</div>
+      {m ? (
+        <>
+          <div className="mission-title">{m.title}</div>
+          <div className="mission-progress">{progressLabel(missions)}{m.reward ? ` · reward ₹${m.reward}` : ''}</div>
+        </>
+      ) : (
+        <div className="mission-title">Chapter complete! Endless service continues.</div>
+      )}
+    </div>
+  );
+}
+
+function StartScreen() {
+  const saved = useGame((s) => s.savedGame);
+  const newGame = useGame((s) => s.newGame);
+  const continueGame = useGame((s) => s.continueGame);
+  return (
+    <div className="overlay">
+      <h1>Highway Dhaba</h1>
+      <p>Bauji's dhaba on NH-44 needs you. Truckers are hungry.</p>
+      <div className="buttons">
+        {saved && (
+          <button
+            type="button"
+            onClick={() => {
+              continueGame();
+              play();
+            }}
+          >
+            Continue · Day {saved.day}
+          </button>
+        )}
+        <button
+          type="button"
+          className={saved ? 'secondary' : ''}
+          onClick={() => {
+            newGame();
+            play();
+          }}
+        >
+          New game
+        </button>
+      </div>
+      <p className="hint">WASD move · Shift run · Mouse look · Click or E to use · R recipes · M music · Esc pause</p>
     </div>
   );
 }
@@ -115,18 +210,21 @@ export function Hud() {
   const focus = useGame((s) => s.focus);
   const kitchen = useGame((s) => s.kitchen);
   const report = useGame((s) => s.report);
+  const started = useGame((s) => s.started);
 
   return (
     <>
-      <div className="hud-top">
+      {started && <div className="hud-top">
         <span>Day {day}</span>
         <span>{formatClock(minutes)}</span>
         <span>₹{cash.toLocaleString('en-IN')}</span>
         <span>Served {stats.served}</span>
         {stats.angry > 0 && <span className="angry">Angry {stats.angry}</span>}
-      </div>
+      </div>}
 
-      {report ? (
+      {!started ? (
+        <StartScreen />
+      ) : report ? (
         <DayReport />
       ) : playing || SHOT_MODE ? (
         <>
@@ -136,15 +234,17 @@ export function Hud() {
           <ClapBar />
           <Toast />
           <RecipeCard />
+          <MissionTracker />
+          <Phone />
         </>
       ) : (
         <div className="overlay">
-          <h1>Highway Dhaba</h1>
-          <p>Bauji's dhaba on NH-44 needs you. Truckers are hungry.</p>
-          <button id="play-button" type="button">
-            {day === 1 && minutes < 400 ? 'Click to play' : 'Resume'}
+          <h1>Paused</h1>
+          <p>Day {day} · {formatClock(minutes)}</p>
+          <button type="button" onClick={play}>
+            Resume
           </button>
-          <p className="hint">WASD move · Shift run · Mouse look · Click or E to use · R recipes · Esc pause</p>
+          <p className="hint">Progress is saved at the start of each day and after every mission.</p>
         </div>
       )}
     </>

@@ -1,0 +1,90 @@
+// Gameplay signals: small named facts about what just happened.
+// Sound and missions both listen to these. Pure, derived by diffing state.
+import type { KitchenState, Target } from './kitchen';
+
+export type Signal =
+  | 'pickup'
+  | 'putdown'
+  | 'ingredient'
+  | 'flame_on'
+  | 'flame_off'
+  | 'poured'
+  | 'clap_good'
+  | 'clap_miss'
+  | 'slap'
+  | 'perfect_roti'
+  | 'pull_roti'
+  | 'dal_served'
+  | 'tadka'
+  | 'batch'
+  | 'served_item'
+  | 'order_complete'
+  | 'thali_served'
+  | 'fail'
+  // from the simulation tick
+  | 'boiling'
+  | 'spilled'
+  | 'roti_ready'
+  | 'roti_burnt'
+  | 'dal_ready'
+  | 'arrived'
+  | 'angry'
+  | 'paid';
+
+export const PERFECT_FLAT = 0.85;
+
+/** What happened when the player used `target`, judged by comparing states. */
+export function signalsFor(before: KitchenState, after: KitchenState, target: Target): Signal[] {
+  const out: Signal[] = [];
+  if (before === after) return ['fail'];
+
+  // roti clapping
+  if (before.clap && after.clap && after.clap.scores.length > before.clap.scores.length) {
+    out.push(after.clap.scores[after.clap.scores.length - 1] >= 0.4 ? 'clap_good' : 'clap_miss');
+    return out;
+  }
+  if (before.clap && !after.clap) {
+    const last = after.tandoor.rotis[after.tandoor.rotis.length - 1];
+    out.push('slap');
+    if (last && last.flat >= PERFECT_FLAT) out.push('perfect_roti');
+    return out;
+  }
+
+  // ingredients and flame
+  const ingredientAdded = Object.keys(after.pan.contents).some(
+    (k) => after.pan.contents[k as keyof typeof after.pan.contents] && !before.pan.contents[k as keyof typeof before.pan.contents],
+  );
+  if (ingredientAdded) out.push('ingredient');
+  if (!before.pan.flame && after.pan.flame) out.push('flame_on');
+  if (before.pan.flame && !after.pan.flame) out.push('flame_off');
+  if (before.held?.kind === 'glass' && after.held?.kind === 'chai') out.push('poured');
+
+  // tandoor and dal
+  if (after.tandoor.rotis.length < before.tandoor.rotis.length) out.push('pull_roti');
+  if (before.held?.kind === 'thali' && after.held?.kind === 'thali' && before.held.dal === null && after.held.dal !== null) {
+    out.push('dal_served');
+  }
+  if (!before.dal.tadka && after.dal.tadka) out.push('tadka');
+  if (before.dal.cookingSec === 0 && after.dal.cookingSec > 0) out.push('batch');
+
+  // serving
+  if (target.startsWith('seat') && before.diner !== after.diner) {
+    out.push('served_item');
+    const was = before.diner.customers;
+    const done = after.diner.customers.some(
+      (c) => c.phase === 'eating' && was.find((w) => w.id === c.id)?.phase === 'waiting',
+    );
+    if (done) out.push('order_complete');
+    if (before.held?.kind === 'thali' && before.held.roti.length > 0 && before.held.dal !== null) {
+      const leftover = after.held?.kind === 'thali' ? after.held : null;
+      if (!leftover || leftover.dal === null) out.push('thali_served');
+    }
+  }
+
+  // picking up and putting down
+  if (out.length === 0) {
+    if (!before.held && after.held) out.push('pickup');
+    else if (before.held && !after.held) out.push('putdown');
+  }
+  return out.length ? out : ['fail'];
+}

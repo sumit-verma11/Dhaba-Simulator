@@ -16,9 +16,14 @@ The full design lives in the "Dhaba Simulator — Game Design & Architecture Doc
 - `src/game/` — pure TypeScript simulation (no React, no three.js). Everything here must be unit-testable.
 - `src/scene/` — R3F components (world, dhaba, highway, player). Read state from the store; never hold game rules here.
 - `src/ui/` — HUD, phone, menus (React DOM over the canvas).
+- `src/audio/` — procedural Web Audio sounds (no audio files); `cues.ts` maps gameplay signals to sounds.
 - `content/` — JSON data: dishes, customers, missions, dialogue, locales.
 - `blender/scripts/` — Python (bpy) scripts that build models; outputs go to `public/models/` as optimised `.glb`.
 - `tools/` — build and asset scripts.
+
+## Game flow
+- `src/game/signals.ts` derives named signals from state changes; missions (`content/chapter1.json`) and sounds both listen to them.
+- Saves: localStorage, at the start of each day and after every mission (`src/game/save.ts`).
 
 ## Rules
 1. Simulation runs in the store/systems, rendering only displays it. Game logic changes need a Vitest test.
@@ -34,5 +39,5 @@ The full design lives in the "Dhaba Simulator — Game Design & Architecture Doc
 
 ## URL helpers (dev/testing)
 - `?hour=18.5` starts the clock at 6:30 PM.
-- `?shot` hides the start overlay and exposes the store as `window.__game` (for screenshots and e2e).
+- `?shot` skips the start screen and saves, and exposes `window.__game` (store) and `window.__sound` (for screenshots and e2e).
 - `?spawn=kitchen|tandoor|seating` picks the starting viewpoint.

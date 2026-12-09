@@ -83,17 +83,48 @@ try {
   await page.waitForTimeout(800);
   await page.screenshot({ path: 'screenshots/customer-eating.png' });
 
+  const m = await game(() => window.__game.getState().missions);
+  check(m.index === 2, `chapter 1: first chai and first customer missions complete (at mission ${m.index})`);
+  const call = await game(() => window.__game.getState().call);
+  check(call?.from === 'Bauji' && call.lines.length > 0, 'Bauji calls after a mission');
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: 'screenshots/phone-call.png' });
+  await game(() => window.__game.setState({ call: null }));
+
   await until(() => window.__game.getState().kitchen.diner.stats.served === 1, 'customer paid');
   const k = await game(() => window.__game.getState().kitchen);
   console.log(`cash ₹${k.cash}, served ${k.diner.stats.served}, earned ₹${k.diner.stats.earned}`);
   check(k.diner.stats.earned >= 56, 'paid at least full price (₹56)');
+  check(k.cash === 2000 + k.diner.stats.earned + 100, 'mission reward of ₹100 paid');
   check(k.diner.stats.angry === 0, 'nobody left angry');
+
+  // every synthesised sound plays without throwing
+  const soundCheck = await game(async () => {
+    const s = window.__sound;
+    s.start();
+    await s.ctx?.resume();
+    const names = ['pickup', 'clink', 'plop', 'ignite', 'click', 'pour', 'clap', 'miss', 'slap', 'scrape', 'sizzle',
+      'ladle', 'coins', 'success', 'bubble', 'spill', 'horn', 'grumble', 'ring', 'whoosh'];
+    names.forEach((n) => s.play(n));
+    s.toggleMusic();
+    s.setDaylight(0.2);
+    return { state: s.ctx?.state ?? 'none', count: names.length };
+  });
+  check(soundCheck.state !== 'none', `audio engine started (${soundCheck.state}), ${soundCheck.count} sounds played`);
 
   // end of day report
   await game(() => window.__game.setState({ minutes: 26 * 60 - 0.1 }));
   await until(() => window.__game.getState().report !== null, 'day report');
   await page.waitForTimeout(500);
   await page.screenshot({ path: 'screenshots/day-report.png' });
+
+  // the real start screen (no test mode)
+  const fresh = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  fresh.on('pageerror', (e) => errors.push(e.message));
+  await fresh.goto(`http://localhost:${PORT}/?hour=7`);
+  await fresh.waitForTimeout(4000);
+  check((await fresh.locator('button', { hasText: 'New game' }).count()) === 1, 'start screen offers New game');
+  await fresh.screenshot({ path: 'screenshots/start-screen.png' });
 } finally {
   await browser.close();
   server.kill();

@@ -1,0 +1,77 @@
+{
+  "id": "chapter1",
+  "title": "Chapter 1 · Inheritance",
+  "intro": [
+    "Hello? Beta, can you hear me? This line is worse than my knees.",
+    "The doctor says I must rest, so the dhaba is yours now. Sher-e-Punjab Dhaba. Your Dadi and I built it in 1987.",
+    "Truckers stopped coming when that shiny food plaza opened. We still have a loan on this land. One year to pay it.",
+    "Start with chai. A trucker forgives anything for a good glass of chai. My recipe card is on the wall."
+  ],
+  "missions": [
+    {
+      "id": "first_chai",
+      "title": "Make your first glass of chai",
+      "goal": { "signal": "poured", "count": 1 },
+      "reward": 0,
+      "done": ["Haan, that smells right! Now give it to someone before it goes cold."]
+    },
+    {
+      "id": "first_customer",
+      "title": "Serve your first trucker",
+      "goal": { "signal": "order_complete", "count": 1 },
+      "reward": 100,
+      "done": [
+        "Your first customer! I can hear the coins from here.",
+        "Truckers want roti and dal too. Take a dough ball and clap it flat, like you are applauding a good song."
+      ]
+    },
+    {
+      "id": "round_rotis",
+      "title": "Clap 3 perfectly round rotis",
+      "goal": { "signal": "perfect_roti", "count": 3 },
+      "reward": 100,
+      "done": [
+        "Round like the moon! Your Dadi would have pinched your cheeks.",
+        "Now the dal. Plain dal is a sad dal. Give it a tadka: ghee, jeera, a little garlic. Chhhh!"
+      ]
+    },
+    {
+      "id": "tadka",
+      "title": "Give the dal a proper tadka",
+      "goal": { "signal": "tadka", "count": 1 },
+      "reward": 50,
+      "done": ["That sound is music. Put roti and dal on a thali and feed those hungry men."]
+    },
+    {
+      "id": "full_thali",
+      "title": "Serve 3 full thalis (roti and dal)",
+      "goal": { "signal": "thali_served", "count": 3 },
+      "reward": 150,
+      "done": [
+        "Three thalis! Word travels fast on the highway.",
+        "Now the real test: earn ₹500 in a single day. The bank manager does not accept hugs."
+      ]
+    },
+    {
+      "id": "earn_500",
+      "title": "Earn ₹500 in a single day",
+      "goal": { "signal": "paid", "sum": 500, "perDay": true },
+      "reward": 200,
+      "done": [
+        "₹500 in a day! Even that food plaza manager will hear about this.",
+        "Last lesson: truckers talk. Serve 10 in a row and nobody leaves angry. Then they will all come back."
+      ]
+    },
+    {
+      "id": "ten_happy",
+      "title": "Serve 10 truckers in a row, nobody leaves angry",
+      "goal": { "signal": "order_complete", "count": 10, "resetOn": "angry" },
+      "reward": 300,
+      "done": [
+        "Ten in a row! Ballu Paaji called me. Ballu, from the Amritsar route, thirty years on the road.",
+        "He says the dhaba smells like the old days. He is bringing his whole convoy next week.",
+        "You did it, beta. Chapter one is done. I am proud of you."
+      ]
+    }
+  ]
+}

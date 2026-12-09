@@ -226,34 +226,36 @@ export function tandoorStatus(t: Tandoor): string {
   return parts.join(' · ');
 }
 
-export type KitchenEvent = { message: string };
+export type KitchenEvent = { message?: string; signal: import('./signals').Signal; amount?: number };
 
 /** Advances everything in the kitchen and the seating area by dt seconds. */
 export function stepKitchen(s: KitchenState, dt: number, minutes: number): { state: KitchenState; events: KitchenEvent[] } {
   const events: KitchenEvent[] = [];
   const pan = stepPan(s.pan, dt);
-  if (pan.event === 'boiling' && pan.pan.contents.milk) events.push({ message: 'It is rising! Turn the flame off' });
-  if (pan.event === 'spilled') events.push({ message: 'Arre! The chai boiled over' });
+  if (pan.event === 'boiling') {
+    events.push(pan.pan.contents.milk ? { message: 'It is rising! Turn the flame off', signal: 'boiling' } : { signal: 'boiling' });
+  }
+  if (pan.event === 'spilled') events.push({ message: 'Arre! The chai boiled over', signal: 'spilled' });
 
   const before = s.tandoor.rotis.map((r) => rotiState(r.doneness));
   const tandoor = stepTandoor(s.tandoor, dt);
   tandoor.rotis.forEach((r, i) => {
     const now = rotiState(r.doneness);
-    if (now !== before[i] && now === 'ready') events.push({ message: 'A roti is ready in the tandoor' });
-    if (now !== before[i] && now === 'burnt') events.push({ message: 'A roti is burning!' });
+    if (now !== before[i] && now === 'ready') events.push({ message: 'A roti is ready in the tandoor', signal: 'roti_ready' });
+    if (now !== before[i] && now === 'burnt') events.push({ message: 'A roti is burning!', signal: 'roti_burnt' });
   });
 
   const dal = stepDal(s.dal, dt);
-  if (dal.done) events.push({ message: 'Fresh dal is ready. Add the tadka' });
+  if (dal.done) events.push({ message: 'Fresh dal is ready. Add the tadka', signal: 'dal_ready' });
 
   const diner = stepDiner(s.diner, dt, minutes, SEAT_COUNT);
   let cash = s.cash;
   for (const e of diner.events as DinerEvent[]) {
-    if (e.type === 'arrived') events.push({ message: 'A trucker pulls in' });
-    if (e.type === 'angry') events.push({ message: 'A customer left angry. Too slow!' });
+    if (e.type === 'arrived') events.push({ message: 'A trucker pulls in', signal: 'arrived' });
+    if (e.type === 'angry') events.push({ message: 'A customer left angry. Too slow!', signal: 'angry' });
     if (e.type === 'paid') {
       cash += e.amount + e.tip;
-      events.push({ message: `Paid ₹${e.amount}${e.tip ? ` + ₹${e.tip} tip` : ''}` });
+      events.push({ message: `Paid ₹${e.amount}${e.tip ? ` + ₹${e.tip} tip` : ''}`, signal: 'paid', amount: e.amount + e.tip });
     }
   }
   return { state: { ...s, pan: pan.pan, tandoor, dal: dal.pot, diner: diner.diner, cash }, events };
