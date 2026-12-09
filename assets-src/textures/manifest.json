@@ -1,0 +1,10 @@
+{
+  "brick": "red_brick",
+  "plaster": "painted_plaster_wall",
+  "tin": "corrugated_iron",
+  "concrete": "concrete_floor_worn_001",
+  "dirt": "wood_planks_dirt",
+  "wood": "wood_planks_dirt",
+  "asphalt": "asphalt_02",
+  "clay": "clay_roof_tiles_02"
+}
