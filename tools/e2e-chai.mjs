@@ -29,12 +29,18 @@ try {
   await page.waitForTimeout(5000);
   const game = (fn, arg) => page.evaluate(fn, arg);
   const use = (...targets) => game((ts) => ts.forEach((t) => window.__game.getState().use(t)), targets);
+  // Advance the simulation in fixed 0.1 s steps (independent of the frame rate) until cond holds.
   const until = async (cond, label) => {
-    for (let i = 0; i < 300; i++) {
-      if (await game(cond)) return;
-      await page.waitForTimeout(100);
-    }
-    throw new Error(`timed out waiting for ${label}`);
+    const ok = await page.evaluate((src) => {
+      const check = new Function('return (' + src + ')()');
+      for (let i = 0; i < 2000; i++) {
+        if (check()) return true;
+        window.__game.getState().tick(0.1);
+      }
+      return false;
+    }, cond.toString());
+    if (!ok) throw new Error(`simulation never reached: ${label}`);
+    await page.waitForTimeout(400); // let a frame render the new state
   };
 
   await game(() => window.__game.getState().setPlaying(true));
