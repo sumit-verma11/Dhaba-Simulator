@@ -1,7 +1,8 @@
 import { create } from 'zustand';
-import { seatCustomer, emptyStats, type DayStats, type Order } from './customers';
+import { seatCustomer, emptyStats, type DayStats, type Order, type SeatOptions } from './customers';
 import { freshDal } from './dal';
 import { SEAT_COUNT, initialKitchen, interact, stepKitchen, type KitchenState, type Target } from './kitchen';
+import { SCENES, dueSpawns, sceneDuration, type SceneId, type Spawn } from './cinematics';
 import { CHAPTER_1, applySignals, newDay, startMissions, type MissionState, type SignalHit } from './missions';
 import { clapPhase } from './roti';
 import { makeSave, readSave, writeSave, clearSave, type SaveGame } from './save';
@@ -28,6 +29,8 @@ export type GameState = {
   clapStart: number; // performance.now() when the clap minigame started
   report: DayReport | null; // shown after a day ends
   savedGame: SaveGame | null; // found in storage at boot
+  cinematic: { id: SceneId; t: number } | null; // a scene is playing; the player watches
+  pendingCall: PhoneCall | null; // Bauji calls once the scene ends
   tick: (realDeltaSec: number) => void;
   setPlaying: (playing: boolean) => void;
   setFocus: (focus: Target | null) => void;
@@ -37,7 +40,9 @@ export type GameState = {
   newGame: () => void;
   continueGame: () => void;
   startNextDay: () => void;
-  spawnCustomer: (order: Order) => void; // test helper
+  spawnCustomer: (order: Order, opts?: SeatOptions) => void;
+  playScene: (id: SceneId, after?: PhoneCall | null) => void;
+  skipScene: () => void;
 };
 
 export const STARTING_CASH = 2000;
@@ -68,14 +73,35 @@ export const useGame = create<GameState>((set, get) => {
     if (r.completed.length === 0) return;
     const reward = r.completed.reduce((sum, m) => sum + m.reward, 0);
     const k = get().kitchen;
+    const call: PhoneCall = { from: 'Bauji', lines: r.completed.flatMap((m) => m.done), index: 0 };
     set({
       kitchen: { ...k, cash: k.cash + reward },
-      call: { from: 'Bauji', lines: r.completed.flatMap((m) => m.done), index: 0 },
       cue: { id: ++cueId, signals: [], ui: ['mission', 'ring'] },
     });
+    const scene = r.completed.find((m) => m.scene)?.scene as SceneId | undefined;
+    if (scene && SCENES[scene]) get().playScene(scene, call);
+    else set({ call });
     const last = r.completed[r.completed.length - 1];
     get().say(`Mission complete: ${last.title}${reward ? ` · +₹${reward}` : ''}`);
     writeSave(storage, makeSave(get().day, get().kitchen.cash, get().missions));
+  };
+
+  const spawn = (sp: Spawn) => get().spawnCustomer(sp.order, { bay: sp.bay, name: sp.name, look: sp.look });
+
+  const endScene = () => {
+    const call = get().pendingCall;
+    set({ cinematic: null, call, pendingCall: null, ...(call ? { cue: { id: ++cueId, signals: [], ui: ['ring'] } } : {}) });
+  };
+
+  /** Moves the playing scene forward, releasing its customers on cue. */
+  const advanceScene = (dt: number) => {
+    const c = get().cinematic;
+    if (!c) return;
+    const scene = SCENES[c.id];
+    const t = c.t + dt;
+    dueSpawns(scene, c.t === 0 ? -1 : c.t, t).forEach(spawn);
+    if (t >= sceneDuration(scene)) endScene();
+    else set({ cinematic: { ...c, t } });
   };
 
   return {
@@ -92,6 +118,8 @@ export const useGame = create<GameState>((set, get) => {
     clapStart: 0,
     report: null,
     savedGame: readSave(storage),
+    cinematic: null,
+    pendingCall: null,
 
     tick: (dt) => {
       const s = get();
@@ -102,7 +130,8 @@ export const useGame = create<GameState>((set, get) => {
         if (typeof document !== 'undefined') document.exitPointerLock?.();
         return;
       }
-      const r = stepKitchen(s.kitchen, dt, minutes);
+      if (s.cinematic) advanceScene(dt);
+      const r = stepKitchen(get().kitchen, dt, minutes);
       set({ kitchen: r.state, minutes });
       if (r.events.length === 0) return;
       set({ cue: { id: ++cueId, signals: r.events.map((e) => e.signal), ui: [] } });
@@ -140,10 +169,10 @@ export const useGame = create<GameState>((set, get) => {
         missions: startMissions(),
         report: null,
         savedGame: null,
-        call: { from: 'Bauji', lines: CHAPTER_1.intro, index: 0 },
-        cue: { id: ++cueId, signals: [], ui: ['ring'] },
+        call: null,
       });
       writeSave(storage, makeSave(1, STARTING_CASH, startMissions()));
+      get().playScene('opening', { from: 'Bauji', lines: CHAPTER_1.intro, index: 0 });
     },
     continueGame: () => {
       const save = get().savedGame;
@@ -172,10 +201,23 @@ export const useGame = create<GameState>((set, get) => {
       writeSave(storage, makeSave(s.day + 1, s.kitchen.cash, missions));
     },
 
-    spawnCustomer: (order) => {
+    spawnCustomer: (order, opts) => {
       const k = get().kitchen;
-      const r = seatCustomer(k.diner, order, SEAT_COUNT);
+      const r = seatCustomer(k.diner, order, SEAT_COUNT, opts);
       if (r) set({ kitchen: { ...k, diner: r.diner } });
+    },
+
+    playScene: (id, after = null) => {
+      set({ cinematic: { id, t: 0 }, pendingCall: after, call: null });
+      // the scene's first customers appear straight away
+      dueSpawns(SCENES[id], -1, 0).forEach(spawn);
+      set({ cinematic: { id, t: 0.0001 } });
+    },
+    skipScene: () => {
+      const c = get().cinematic;
+      if (!c) return;
+      dueSpawns(SCENES[c.id], c.t, 1e9).forEach(spawn);
+      endScene();
     },
   };
 });

@@ -5,13 +5,15 @@ import dishesData from '../../content/dishes.json';
 
 export type Dish = 'chai' | 'roti' | 'dal';
 export type Order = Record<Dish, number>;
-export type CustomerPhase = 'arriving' | 'waiting' | 'eating' | 'leaving' | 'gone';
+export type CustomerPhase = 'driving' | 'arriving' | 'waiting' | 'eating' | 'leaving' | 'gone';
 export type Mood = 'happy' | 'ok' | 'angry';
 
 export type Customer = {
   id: number;
   kind: 'trucker';
+  name?: string; // story characters, e.g. Ballu Paaji
   seat: number;
+  bay: number; // parking bay of their truck
   order: Order;
   served: Order;
   qualities: number[]; // one per item delivered
@@ -25,8 +27,18 @@ export type Customer = {
 
 export type DayStats = { served: number; angry: number; earned: number; tips: number };
 
+/** A customer's truck: drives in, parks in a bay, and drives off after they leave. */
+export type Truck = {
+  id: number; // same as its customer's id
+  bay: number;
+  phase: 'arriving' | 'parked' | 'departing';
+  t: number; // seconds in the current phase
+  look: number; // which paint scheme
+};
+
 export type Diner = {
   customers: Customer[];
+  trucks: Truck[];
   nextArrivalMin: number; // game minutes
   seed: number;
   nextId: number;
@@ -35,10 +47,15 @@ export type Diner = {
 
 export type DinerEvent =
   | { type: 'arrived'; customer: Customer }
+  | { type: 'parked'; truck: Truck }
+  | { type: 'departed'; truck: Truck }
   | { type: 'paid'; customer: Customer; amount: number; tip: number }
   | { type: 'angry'; customer: Customer };
 
-export const WALK_SEC = 6;
+export const WALK_SEC = 7; // bay to charpai
+export const DRIVE_SEC = 12; // highway to parking bay
+export const DEPART_SEC = 12; // reverse out and drive away
+export const BAY_COUNT = 6;
 export const EAT_SEC = 18;
 export const DISHES: Dish[] = ['chai', 'roti', 'dal'];
 export const PRICES: Record<Dish, number> = {
@@ -52,6 +69,7 @@ export const emptyStats = (): DayStats => ({ served: 0, angry: 0, earned: 0, tip
 
 export const newDiner = (startMin: number, seed = 1): Diner => ({
   customers: [],
+  trucks: [],
   nextArrivalMin: startMin + 10,
   seed,
   nextId: 1,
@@ -96,26 +114,41 @@ export function describeOrder(o: Order): string {
   return parts.join(' · ');
 }
 
-/** Adds a customer at a free seat (used by arrivals, and by tests). */
-export function seatCustomer(d: Diner, order: Order, seatCount: number): { diner: Diner; customer: Customer } | null {
+export type SeatOptions = { name?: string; bay?: number; look?: number };
+
+/**
+ * A new customer reserves a free charpai and a free parking bay, and their truck
+ * starts driving in from the highway. Returns null when seats or bays are full.
+ */
+export function seatCustomer(d: Diner, order: Order, seatCount: number, opts: SeatOptions = {}): { diner: Diner; customer: Customer } | null {
   const taken = new Set(d.customers.filter((c) => c.phase !== 'gone').map((c) => c.seat));
   const seat = Array.from({ length: seatCount }, (_, i) => i).find((i) => !taken.has(i));
   if (seat === undefined) return null;
+  const usedBays = new Set(d.trucks.map((t) => t.bay));
+  const freeBays = Array.from({ length: BAY_COUNT }, (_, i) => i).filter((i) => !usedBays.has(i));
+  const bay = opts.bay !== undefined && freeBays.includes(opts.bay) ? opts.bay : freeBays[d.nextId % Math.max(1, freeBays.length)];
+  if (bay === undefined) return null;
   const customer: Customer = {
     id: d.nextId,
     kind: 'trucker',
+    name: opts.name,
     seat,
+    bay,
     order,
     served: { chai: 0, roti: 0, dal: 0 },
     qualities: [],
     patience: TRUCKER.patienceSec + orderSize(order) * 8,
     maxPatience: TRUCKER.patienceSec + orderSize(order) * 8,
-    phase: 'arriving',
+    phase: 'driving',
     phaseSec: 0,
     mood: null,
     paid: 0,
   };
-  return { diner: { ...d, nextId: d.nextId + 1, customers: [...d.customers, customer] }, customer };
+  const truck: Truck = { id: customer.id, bay, phase: 'arriving', t: 0, look: opts.look ?? customer.id };
+  return {
+    diner: { ...d, nextId: d.nextId + 1, customers: [...d.customers, customer], trucks: [...d.trucks, truck] },
+    customer,
+  };
 }
 
 /** Bill for a finished meal: price scaled by average quality, plus a tip if quick and good. */
@@ -148,11 +181,32 @@ export function stepDiner(d: Diner, dt: number, minutes: number, seatCount: numb
     diner = { ...diner, nextArrivalMin: minutes + Math.max(4, gap) };
   }
 
+  // trucks: drive in, park, and leave once their driver has gone
+  const parkedNow = new Set<number>();
+  const trucks: Truck[] = [];
+  for (const t of diner.trucks) {
+    const next = { ...t, t: t.t + dt };
+    if (t.phase === 'arriving' && next.t >= DRIVE_SEC) {
+      const parked = { ...next, phase: 'parked' as const, t: 0 };
+      parkedNow.add(t.id);
+      events.push({ type: 'parked', truck: parked });
+      trucks.push(parked);
+    } else if (t.phase === 'departing' && next.t >= DEPART_SEC) {
+      events.push({ type: 'departed', truck: next });
+    } else {
+      trucks.push(next);
+    }
+  }
+  diner = { ...diner, trucks };
+
   let stats = diner.stats;
   const customers = diner.customers
     .map((c) => {
       const next = { ...c, phaseSec: c.phaseSec + dt };
       switch (c.phase) {
+        case 'driving':
+          if (parkedNow.has(c.id)) return { ...next, phase: 'arriving' as const, phaseSec: 0 };
+          return next;
         case 'arriving':
           if (next.phaseSec >= WALK_SEC) return { ...next, phase: 'waiting' as const, phaseSec: 0 };
           return next;
@@ -181,9 +235,16 @@ export function stepDiner(d: Diner, dt: number, minutes: number, seatCount: numb
           return next;
       }
     })
-    .filter((c) => c.phase !== 'gone');
-
-  return { diner: { ...diner, customers, stats }, events };
+    ;
+  // drivers who have walked back to their truck: the truck pulls out
+  const goneIds = new Set(customers.filter((c) => c.phase === 'gone').map((c) => c.id));
+  const leavingTrucks = diner.trucks.map((t) =>
+    goneIds.has(t.id) && t.phase === 'parked' ? { ...t, phase: 'departing' as const, t: 0 } : t,
+  );
+  return {
+    diner: { ...diner, customers: customers.filter((c) => c.phase !== 'gone'), trucks: leavingTrucks, stats },
+    events,
+  };
 }
 
 export type Delivery = { chai?: number; roti?: number[]; dal?: number | null }; // item qualities
@@ -201,7 +262,12 @@ export function deliver(d: Diner, seat: number, items: Delivery): {
   const c = d.customers.find((x) => x.seat === seat && x.phase === 'waiting');
   if (!c) {
     const someone = d.customers.find((x) => x.seat === seat);
-    const message = someone?.phase === 'arriving' ? 'They are still sitting down' : someone ? 'They are not waiting for food' : 'Nobody is sitting here';
+    const message =
+      someone?.phase === 'arriving' || someone?.phase === 'driving'
+        ? 'They are still on their way in'
+        : someone
+          ? 'They are not waiting for food'
+          : 'Nobody is sitting here';
     return { diner: d, ok: false, message, leftover: items };
   }
   const need = remaining(c);

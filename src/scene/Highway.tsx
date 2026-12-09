@@ -4,7 +4,10 @@ import * as THREE from 'three';
 import { usePbr } from './materials';
 import { palette } from './palette';
 
-export const HIGHWAY_Z = -30;
+import { HIGHWAY_Z } from './layout';
+import { TruckModel } from './Trucks';
+
+export { HIGHWAY_Z };
 const ROAD_LENGTH = 600;
 const LANE_OFFSET = 2;
 const DASH_COUNT = 100;
@@ -38,43 +41,19 @@ const TRUCKS: TruckSpec[] = [
   { color: palette.truckBlue, lane: -1, speed: 11, offset: 380 },
 ];
 
-function Truck({ spec }: { spec: TruckSpec }) {
+/** Background traffic: trucks thundering past on the highway. */
+function Truck({ spec, look }: { spec: TruckSpec; look: number }) {
   const ref = useRef<THREE.Group>(null);
   useFrame(({ clock }) => {
     if (!ref.current) return;
     const travelled = (clock.elapsedTime * spec.speed + spec.offset) % ROAD_LENGTH;
     const x = spec.lane === 1 ? -ROAD_LENGTH / 2 + travelled : ROAD_LENGTH / 2 - travelled;
     ref.current.position.set(x, 0, HIGHWAY_Z + spec.lane * LANE_OFFSET);
-    ref.current.rotation.y = spec.lane === 1 ? 0 : Math.PI;
+    ref.current.rotation.y = spec.lane === 1 ? Math.PI / 2 : -Math.PI / 2;
   });
   return (
     <group ref={ref}>
-      {/* cargo body */}
-      <mesh position={[-1.2, 1.9, 0]} castShadow>
-        <boxGeometry args={[5.5, 2.6, 2.4]} />
-        <meshStandardMaterial color={spec.color} roughness={0.6} />
-      </mesh>
-      {/* cab */}
-      <mesh position={[2.6, 1.5, 0]} castShadow>
-        <boxGeometry args={[1.8, 2.1, 2.3]} />
-        <meshStandardMaterial color="#e8e2d0" roughness={0.5} />
-      </mesh>
-      {/* headlights */}
-      {[0.8, -0.8].map((z) => (
-        <mesh key={z} position={[3.51, 0.9, z]}>
-          <boxGeometry args={[0.02, 0.2, 0.3]} />
-          <meshStandardMaterial color="#fff6d0" emissive="#fff6d0" emissiveIntensity={4} />
-        </mesh>
-      ))}
-      {/* wheels */}
-      {[-3, -1.6, 2.6].map((wx) =>
-        [-1.15, 1.15].map((wz) => (
-          <mesh key={`${wx}${wz}`} position={[wx, 0.5, wz]} rotation={[Math.PI / 2, 0, 0]}>
-            <cylinderGeometry args={[0.5, 0.5, 0.3, 14]} />
-            <meshStandardMaterial color="#1c1c1c" />
-          </mesh>
-        )),
-      )}
+      <TruckModel look={look} />
     </group>
   );
 }
@@ -88,7 +67,7 @@ export function Highway() {
       </mesh>
       <LaneDashes />
       {TRUCKS.map((t, i) => (
-        <Truck key={i} spec={t} />
+        <Truck key={i} spec={t} look={i + 2} />
       ))}
     </group>
   );

@@ -5,9 +5,10 @@ import * as THREE from 'three';
 import { useGame } from '../game/store';
 import { WALK_SEC, describeOrder, remaining, type Customer } from '../game/customers';
 import { Interactable } from './Interaction';
-import { FLOOR_Y, PARKING_Z, SEATS, standSpot } from './layout';
+import { FLOOR_Y, SEATS, doorSpot, standSpot } from './layout';
 
 const base = import.meta.env.BASE_URL;
+const BALLU_TURBAN = '#ff6f00';
 const TURBANS = ['#e67e22', '#c0392b', '#f1c40f', '#8e44ad', '#16a085', '#d35400'];
 const KURTAS = ['#3d6fb6', '#6d4c41', '#2e7d32', '#455a64', '#7b1fa2', '#b0bec5'];
 const SIT_Y = 0.22;
@@ -23,8 +24,8 @@ function useTrucker(file: 'trucker' | 'trucker_sit', id: number) {
       mesh.castShadow = true;
       const mats = (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).map((m) => {
         const mat = (m as THREE.MeshStandardMaterial).clone();
-        if (mat.name === 'turban') mat.color.set(TURBANS[id % TURBANS.length]);
-        if (mat.name === 'kurta') mat.color.set(KURTAS[(id * 7) % KURTAS.length]);
+        if (mat.name === 'turban') mat.color.set(id < 0 ? BALLU_TURBAN : TURBANS[id % TURBANS.length]);
+        if (mat.name === 'kurta') mat.color.set(id < 0 ? '#f5f5f5' : KURTAS[(id * 7) % KURTAS.length]);
         return mat;
       });
       mesh.material = Array.isArray(mesh.material) ? mats : mats[0];
@@ -34,11 +35,13 @@ function useTrucker(file: 'trucker' | 'trucker_sit', id: number) {
 }
 
 function Bubble({ c }: { c: Customer }) {
+  const name = c.name ? <div className="bubble-name">{c.name}</div> : null;
   if (c.phase === 'waiting') {
     const frac = c.patience / c.maxPatience;
     const color = frac > 0.5 ? '#4caf50' : frac > 0.25 ? '#f4b400' : '#e53935';
     return (
       <div className="bubble">
+        {name}
         <div>{describeOrder(remaining(c))}</div>
         <div className="patience">
           <div style={{ width: `${frac * 100}%`, background: color }} />
@@ -53,12 +56,14 @@ function Bubble({ c }: { c: Customer }) {
 }
 
 function CustomerFigure({ c }: { c: Customer }) {
-  const standing = useTrucker('trucker', c.id);
-  const sitting = useTrucker('trucker_sit', c.id);
+  const paint = c.name ? -1 : c.id; // story characters get their own colours
+  const standing = useTrucker('trucker', paint);
+  const sitting = useTrucker('trucker_sit', paint);
   const group = useRef<THREE.Group>(null);
   const seat = SEATS[c.seat];
   const [sx, sz] = standSpot(seat);
   const seated = c.phase === 'waiting' || c.phase === 'eating';
+  const [dx, dz] = doorSpot(c.bay);
 
   useFrame(({ clock }) => {
     const g = group.current;
@@ -73,10 +78,13 @@ function CustomerFigure({ c }: { c: Customer }) {
       g.rotation.y = seat.rot + Math.PI;
       return;
     }
-    // walking in from the parking lot, or back out to it
+    // still in the cab while the truck parks
+    g.visible = live.phase !== 'driving';
+    if (live.phase === 'driving') return;
+    // walking from the truck door to the charpai, or back to the truck
     const t = Math.min(1, live.phaseSec / WALK_SEC);
-    const from: [number, number] = live.phase === 'arriving' ? [seat.x, PARKING_Z] : [sx, sz];
-    const to: [number, number] = live.phase === 'arriving' ? [sx, sz] : [seat.x, PARKING_Z];
+    const from: [number, number] = live.phase === 'arriving' ? [dx, dz] : [sx, sz];
+    const to: [number, number] = live.phase === 'arriving' ? [sx, sz] : [dx, dz];
     const x = from[0] + (to[0] - from[0]) * t;
     const z = from[1] + (to[1] - from[1]) * t;
     const onSlab = z > -6 ? FLOOR_Y : 0;
@@ -87,9 +95,11 @@ function CustomerFigure({ c }: { c: Customer }) {
   return (
     <group ref={group}>
       <primitive object={seated ? sitting : standing} />
-      <Html position={[0, seated ? 1.55 : 2.05, 0]} center distanceFactor={8} zIndexRange={[10, 0]}>
-        <Bubble c={c} />
-      </Html>
+      {c.phase !== 'driving' && (
+        <Html position={[0, seated ? 1.55 : 2.05, 0]} center distanceFactor={8} zIndexRange={[10, 0]}>
+          <Bubble c={c} />
+        </Html>
+      )}
     </group>
   );
 }

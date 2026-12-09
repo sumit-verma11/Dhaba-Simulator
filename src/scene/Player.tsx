@@ -42,6 +42,11 @@ export function Player() {
   useFrame(({ camera }) => {
     const rb = body.current;
     if (!rb) return;
+    if (useGame.getState().cinematic) {
+      // the camera belongs to the scene; stand still
+      rb.setLinvel({ x: 0, y: rb.linvel().y, z: 0 }, true);
+      return;
+    }
     const keys = getKeys();
     const speed = keys.sprint ? SPRINT_SPEED : WALK_SPEED;
 

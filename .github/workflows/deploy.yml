@@ -24,10 +24,11 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
-      - name: Play one round of chai in headless Chrome
+      - name: Play a full service and the story scenes in headless Chrome
         run: |
           npx playwright install --with-deps chromium
           npm run e2e
+          npm run e2e:scenes
       - uses: actions/upload-artifact@v4
         if: always()
         with:

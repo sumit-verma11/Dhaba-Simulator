@@ -1,7 +1,11 @@
-// World positions shared by the scene: seats (charpais) and where customers walk from.
+// World positions shared by the scene: seats, parking bays and truck routes.
+import * as THREE from 'three';
+
 export type SeatSpot = { x: number; z: number; rot: number };
 
 export const FLOOR_Y = 0.2;
+export const HIGHWAY_Z = -30;
+export const LANE_IN_Z = HIGHWAY_Z + 2; // lane heading +x (toward the dhaba's entrance side)
 
 // Charpais in the serving area, in seat-index order (matches SEAT_COUNT in game/kitchen.ts).
 export const SEATS: SeatSpot[] = [
@@ -11,11 +15,51 @@ export const SEATS: SeatSpot[] = [
   { x: 5.8, z: -1, rot: Math.PI / 2 },
 ];
 
-/** Where a customer parks and walks in from (in the lot, toward the highway). */
-export const PARKING_Z = -16;
+// Parking bays (matches BAY_COUNT in game/customers.ts). Trucks park nose-in, facing the dhaba (+z).
+export const BAY_Z = -17;
+export const BAYS: number[] = [-21, -14, -7, 7, 14, 21];
+
+/** Where the driver climbs down: the right-hand (driver's) side of the cab, which is -x for a truck facing +z. */
+export function doorSpot(bay: number): [number, number] {
+  return [BAYS[bay] - 1.6, BAY_Z - 2.6];
+}
 
 /** Point in front of a charpai where the customer stands before sitting. */
 export function standSpot(s: SeatSpot): [number, number] {
   const d = 1.3; // metres in front (local -z, toward the highway)
   return [s.x - Math.sin(s.rot) * d, s.z - Math.cos(s.rot) * d];
+}
+
+const v = (x: number, z: number) => new THREE.Vector3(x, 0, z);
+
+/** Highway to bay: brake along the lane, swing in, and pull forward into the bay. */
+export function arrivalRoute(bay: number): THREE.CatmullRomCurve3 {
+  const x = BAYS[bay];
+  return new THREE.CatmullRomCurve3([
+    v(x - 110, LANE_IN_Z),
+    v(x - 40, LANE_IN_Z),
+    v(x - 16, LANE_IN_Z),
+    v(x - 6, LANE_IN_Z + 1.5),
+    v(x - 1, LANE_IN_Z + 5),
+    v(x, BAY_Z - 2.5),
+    v(x, BAY_Z),
+  ]);
+}
+
+/** Reverse straight back out of the bay. */
+export function reverseRoute(bay: number): THREE.LineCurve3 {
+  const x = BAYS[bay];
+  return new THREE.LineCurve3(v(x, BAY_Z), v(x, BAY_Z - 6.5));
+}
+
+/** From the reversed position, swing onto the highway and drive off. */
+export function departureRoute(bay: number): THREE.CatmullRomCurve3 {
+  const x = BAYS[bay];
+  return new THREE.CatmullRomCurve3([
+    v(x, BAY_Z - 6.5),
+    v(x + 3, LANE_IN_Z + 2),
+    v(x + 12, LANE_IN_Z),
+    v(x + 40, LANE_IN_Z),
+    v(x + 120, LANE_IN_Z),
+  ]);
 }

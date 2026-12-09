@@ -11,8 +11,9 @@
     "test": "vitest run",
     "screenshot": "node tools/screenshot.mjs",
     "textures": "node tools/build-textures.mjs",
-    "models": "python3 blender/scripts/props.py && for f in public/models/*.glb; do npx gltf-transform optimize $f $f --compress meshopt --texture-compress false >/dev/null; done",
-    "e2e": "node tools/e2e-chai.mjs"
+    "models": "python3 blender/scripts/props.py && for f in public/models/*.glb; do npx gltf-transform optimize $f $f --compress meshopt --texture-compress false --palette false --prune-attributes false >/dev/null; done",
+    "e2e": "node tools/e2e-chai.mjs",
+    "e2e:scenes": "node tools/e2e-scenes.mjs"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",

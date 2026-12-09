@@ -28,6 +28,8 @@ export type Signal =
   | 'roti_burnt'
   | 'dal_ready'
   | 'arrived'
+  | 'parked'
+  | 'departed'
   | 'angry'
   | 'paid';
 

@@ -105,7 +105,7 @@ try {
     s.start();
     await s.ctx?.resume();
     const names = ['pickup', 'clink', 'plop', 'ignite', 'click', 'pour', 'clap', 'miss', 'slap', 'scrape', 'sizzle',
-      'ladle', 'coins', 'success', 'bubble', 'spill', 'horn', 'grumble', 'ring', 'whoosh'];
+      'ladle', 'coins', 'success', 'bubble', 'spill', 'horn', 'grumble', 'ring', 'whoosh', 'brake', 'engine'];
     names.forEach((n) => s.play(n));
     s.toggleMusic();
     s.setDaylight(0.2);

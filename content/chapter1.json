@@ -5,30 +5,43 @@
     "Hello? Beta, can you hear me? This line is worse than my knees.",
     "The doctor says I must rest, so the dhaba is yours now. Sher-e-Punjab Dhaba. Your Dadi and I built it in 1987.",
     "Truckers stopped coming when that shiny food plaza opened. We still have a loan on this land. One year to pay it.",
+    "Listen for the air horns. When a truck turns into the lot, a hungry driver is two minutes away. Have the chai ready.",
     "Start with chai. A trucker forgives anything for a good glass of chai. My recipe card is on the wall."
   ],
   "missions": [
     {
       "id": "first_chai",
       "title": "Make your first glass of chai",
-      "goal": { "signal": "poured", "count": 1 },
+      "goal": {
+        "signal": "poured",
+        "count": 1
+      },
       "reward": 0,
-      "done": ["Haan, that smells right! Now give it to someone before it goes cold."]
+      "done": [
+        "Haan, that smells right! Now give it to someone before it goes cold."
+      ]
     },
     {
       "id": "first_customer",
       "title": "Serve your first trucker",
-      "goal": { "signal": "order_complete", "count": 1 },
+      "goal": {
+        "signal": "order_complete",
+        "count": 1
+      },
       "reward": 100,
       "done": [
         "Your first customer! I can hear the coins from here.",
+        "Watch the parking lot. Six bays, and every truck that parks is money walking in.",
         "Truckers want roti and dal too. Take a dough ball and clap it flat, like you are applauding a good song."
       ]
     },
     {
       "id": "round_rotis",
       "title": "Clap 3 perfectly round rotis",
-      "goal": { "signal": "perfect_roti", "count": 3 },
+      "goal": {
+        "signal": "perfect_roti",
+        "count": 3
+      },
       "reward": 100,
       "done": [
         "Round like the moon! Your Dadi would have pinched your cheeks.",
@@ -38,14 +51,22 @@
     {
       "id": "tadka",
       "title": "Give the dal a proper tadka",
-      "goal": { "signal": "tadka", "count": 1 },
+      "goal": {
+        "signal": "tadka",
+        "count": 1
+      },
       "reward": 50,
-      "done": ["That sound is music. Put roti and dal on a thali and feed those hungry men."]
+      "done": [
+        "That sound is music. Put roti and dal on a thali and feed those hungry men."
+      ]
     },
     {
       "id": "full_thali",
       "title": "Serve 3 full thalis (roti and dal)",
-      "goal": { "signal": "thali_served", "count": 3 },
+      "goal": {
+        "signal": "thali_served",
+        "count": 3
+      },
       "reward": 150,
       "done": [
         "Three thalis! Word travels fast on the highway.",
@@ -55,7 +76,11 @@
     {
       "id": "earn_500",
       "title": "Earn ₹500 in a single day",
-      "goal": { "signal": "paid", "sum": 500, "perDay": true },
+      "goal": {
+        "signal": "paid",
+        "sum": 500,
+        "perDay": true
+      },
       "reward": 200,
       "done": [
         "₹500 in a day! Even that food plaza manager will hear about this.",
@@ -65,13 +90,18 @@
     {
       "id": "ten_happy",
       "title": "Serve 10 truckers in a row, nobody leaves angry",
-      "goal": { "signal": "order_complete", "count": 10, "resetOn": "angry" },
+      "goal": {
+        "signal": "order_complete",
+        "count": 10,
+        "resetOn": "angry"
+      },
       "reward": 300,
       "done": [
-        "Ten in a row! Ballu Paaji called me. Ballu, from the Amritsar route, thirty years on the road.",
-        "He says the dhaba smells like the old days. He is bringing his whole convoy next week.",
-        "You did it, beta. Chapter one is done. I am proud of you."
-      ]
+        "Ten in a row! You hear those horns? Three of them, one after the other?",
+        "That is Ballu Paaji. Thirty years on the Amritsar route. He told every driver on the highway about you.",
+        "He has brought his convoy. Feed them well, beta. Chapter one is done. I am proud of you."
+      ],
+      "scene": "convoy"
     }
   ]
 }

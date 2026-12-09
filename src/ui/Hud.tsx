@@ -4,6 +4,7 @@ import { formatClock } from '../game/time';
 import { heldLabel, promptFor } from '../game/kitchen';
 import { CLAPS_NEEDED } from '../game/roti';
 import { CHAPTER_1, currentMission, progressLabel } from '../game/missions';
+import { SCENES, frameAt } from '../game/cinematics';
 import { sound } from '../audio/engine';
 import { lockPointer } from '../scene/Player';
 
@@ -129,7 +130,9 @@ function Phone() {
     const onKey = (e: KeyboardEvent) => {
       if (e.code === 'Space' || e.code === 'Enter') {
         e.preventDefault();
-        useGame.getState().nextLine();
+        const g = useGame.getState();
+        if (g.cinematic) g.skipScene();
+        else g.nextLine();
       }
     };
     window.addEventListener('keydown', onKey);
@@ -144,6 +147,22 @@ function Phone() {
         {call.index + 1}/{call.lines.length} · Space to continue
       </div>
     </div>
+  );
+}
+
+/** Letterbox bars and a caption while a scene plays. */
+function Cinematic() {
+  const c = useGame((s) => s.cinematic);
+  if (!c) return null;
+  const f = frameAt(SCENES[c.id], c.t, { position: [0, 0, 0], look: [0, 0, 1] });
+  return (
+    <>
+      <div className="letterbox top" />
+      <div className="letterbox bottom">
+        {f.caption && <div className="caption" key={f.shot}>{f.caption}</div>}
+        <div className="skip">Space to skip</div>
+      </div>
+    </>
   );
 }
 
@@ -211,10 +230,11 @@ export function Hud() {
   const kitchen = useGame((s) => s.kitchen);
   const report = useGame((s) => s.report);
   const started = useGame((s) => s.started);
+  const cinematic = useGame((s) => s.cinematic);
 
   return (
     <>
-      {started && <div className="hud-top">
+      {started && !cinematic && <div className="hud-top">
         <span>Day {day}</span>
         <span>{formatClock(minutes)}</span>
         <span>₹{cash.toLocaleString('en-IN')}</span>
@@ -226,6 +246,11 @@ export function Hud() {
         <StartScreen />
       ) : report ? (
         <DayReport />
+      ) : cinematic ? (
+        <>
+          <Cinematic />
+          <Phone />
+        </>
       ) : playing || SHOT_MODE ? (
         <>
           <div className={focus ? 'crosshair active' : 'crosshair'} />

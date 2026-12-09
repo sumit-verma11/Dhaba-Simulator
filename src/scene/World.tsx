@@ -9,6 +9,8 @@ import { Ground } from './Ground';
 import { Highway } from './Highway';
 import { Dhaba } from './Dhaba';
 import { Interaction } from './Interaction';
+import { CinematicCamera } from './CinematicCamera';
+import { CustomerTrucks } from './Trucks';
 import { KEY_MAP, Player, SPAWN_POINT } from './Player';
 
 /** Advances the game simulation once per rendered frame. */
@@ -36,6 +38,8 @@ export function World() {
             <Player />
           </Physics>
           <Highway />
+          <CustomerTrucks />
+          <CinematicCamera />
           <GameLoop />
           <Interaction />
         </Suspense>

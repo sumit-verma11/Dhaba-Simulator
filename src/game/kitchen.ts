@@ -251,7 +251,9 @@ export function stepKitchen(s: KitchenState, dt: number, minutes: number): { sta
   const diner = stepDiner(s.diner, dt, minutes, SEAT_COUNT);
   let cash = s.cash;
   for (const e of diner.events as DinerEvent[]) {
-    if (e.type === 'arrived') events.push({ message: 'A trucker pulls in', signal: 'arrived' });
+    if (e.type === 'arrived') events.push({ signal: 'arrived' });
+    if (e.type === 'parked') events.push({ message: 'A truck parks. Hungry driver coming in', signal: 'parked' });
+    if (e.type === 'departed') events.push({ signal: 'departed' });
     if (e.type === 'angry') events.push({ message: 'A customer left angry. Too slow!', signal: 'angry' });
     if (e.type === 'paid') {
       cash += e.amount + e.tip;

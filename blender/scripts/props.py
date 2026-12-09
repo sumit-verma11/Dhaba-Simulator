@@ -6,6 +6,8 @@
 import math
 import sys
 
+import bpy
+
 from common import box, cylinder, export, lathe, material, reset, torus
 
 CLAY = dict(color='#a8573a', roughness=0.95)
@@ -201,8 +203,58 @@ def trucker_sit():
     trucker(sitting=True)
 
 
+def truck():
+    """Indian highway truck. Faces -Y in Blender (+Z in the game).
+    Materials named body, crown, tailboard and sideart are painted/recoloured in the game."""
+    from common import decal
+    body = material('body', '#d35400', roughness=0.45, metallic=0.2)
+    crown = material('crown', '#f1c40f', roughness=0.4, metallic=0.3)
+    chassis = material('chassis', '#222222', roughness=0.8)
+    tyre = material('tyre', '#1a1a1a', roughness=0.9)
+    rim = material('rim', '#b0b0b0', roughness=0.4, metallic=0.9)
+    glass = material('glass_dark', '#1c2a33', roughness=0.1, metallic=0.5)
+    lamp = material('headlamp', '#fff6d0', roughness=0.2, emission='#fff6d0', strength=3.0)
+    wood = material('wood_planks', '#8a5a2b', roughness=0.85)
+    tarp = material('tarp', '#2c4f7c', roughness=0.95)
+    bumper = material('bumper', '#e6b800', roughness=0.5)
+    tail = material('tailboard', '#ffffff', roughness=0.6)
+    side = material('sideart', '#fefefe', roughness=0.62)  # must differ from tailboard or the optimiser merges them
+
+    box('chassis', (2.1, 7.0, 0.3), (0, 0, 0.75), chassis)
+    for y in (-2.75, 1.55, 2.75):
+        for x in (-1.08, 1.08):
+            cylinder(f'tyre{x}{y}', 0.5, 0.32, (x, y, 0.5), tyre, segments=20, rotation=(0, math.pi / 2, 0))
+            cylinder(f'rim{x}{y}', 0.26, 0.34, (x, y, 0.5), rim, segments=12, rotation=(0, math.pi / 2, 0))
+    # cab
+    box('cab', (2.3, 1.75, 1.6), (0, -2.75, 1.75), body, bevel=0.1)
+    box('windscreen', (1.95, 0.06, 0.7), (0, -3.63, 2.1), glass)
+    for x in (-1.16, 1.16):
+        box(f'sidewindow{x}', (0.04, 0.9, 0.55), (x, -2.8, 2.15), glass)
+    box('crown', (2.35, 0.55, 0.38), (0, -3.25, 2.75), crown, bevel=0.06)
+    box('grille', (1.4, 0.06, 0.5), (0, -3.64, 1.3), chassis)
+    box('bumper', (2.45, 0.28, 0.32), (0, -3.72, 0.82), bumper, bevel=0.03)
+    for x in (-0.85, 0.85):
+        cylinder(f'lamp{x}', 0.13, 0.08, (x, -3.66, 1.3), lamp, segments=16, rotation=(math.pi / 2, 0, 0))
+    # cargo body with wooden sides and a tied tarpaulin
+    box('bed', (2.4, 5.1, 0.12), (0, 1.1, 0.96), wood)
+    box('side_l', (0.08, 5.1, 1.5), (-1.18, 1.1, 1.75), wood)
+    box('side_r', (0.08, 5.1, 1.5), (1.18, 1.1, 1.75), wood)
+    box('front_wall', (2.4, 0.08, 1.9), (0, -1.42, 1.95), wood)
+    box('tail_wall', (2.4, 0.08, 1.5), (0, 3.62, 1.75), wood)
+    # load piled above the sides under a tied tarpaulin
+    box('tarp_load', (2.25, 4.9, 0.5), (0, 1.15, 2.72), tarp, bevel=0.15)
+    box('tarp_ridge', (1.5, 4.7, 0.35), (0, 1.15, 3.05), tarp, bevel=0.12)
+    for y in (-0.6, 0.6, 1.8, 3.0):
+        box(f'rope{y}', (2.3, 0.04, 0.04), (0, y, 3.0), material('rope_tie', '#d8c38a', roughness=1.0))
+    # painted art panels (textures are drawn in the game)
+    decal('tailboard', 2.3, 1.4, (0, 3.67, 1.75), (0, 0, math.pi), tail)
+    decal('sideart_l', 4.9, 1.3, (-1.23, 1.1, 1.75), (0, 0, -math.pi / 2), side)
+    decal('sideart_r', 4.9, 1.3, (1.23, 1.1, 1.75), (0, 0, math.pi / 2), side)
+    export('truck.glb')
+
+
 PROPS = {f.__name__: f for f in (tandoor, patila, chai_glass, thali, gas_stove, gas_cylinder, milk_can, charpai,
-                                  paraat, handi, chulha, trucker, trucker_sit)}
+                                  paraat, handi, chulha, trucker, trucker_sit, truck)}
 
 if __name__ == '__main__':
     names = sys.argv[1:] or list(PROPS)

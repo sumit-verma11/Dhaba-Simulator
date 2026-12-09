@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BAY_COUNT,
+  DEPART_SEC,
+  DRIVE_SEC,
   EAT_SEC,
   WALK_SEC,
   bill,
@@ -54,7 +57,7 @@ describe('customers', () => {
   });
 
   it('walks in, waits, eats a full order and pays with a tip for great food', () => {
-    let d = advance(withCustomer(), WALK_SEC + 1).diner;
+    let d = advance(withCustomer(), DRIVE_SEC + WALK_SEC + 1).diner;
     expect(d.customers[0].phase).toBe('waiting');
 
     let r = deliver(d, 0, { chai: 95 });
@@ -81,8 +84,8 @@ describe('customers', () => {
 
   it('refuses food nobody ordered, and food before they sit', () => {
     const d = withCustomer({ chai: 0, roti: 2, dal: 0 });
-    expect(deliver(d, 0, { roti: [90] }).message).toBe('They are still sitting down');
-    const waiting = advance(d, WALK_SEC + 1).diner;
+    expect(deliver(d, 0, { roti: [90] }).message).toBe('They are still on their way in');
+    const waiting = advance(d, DRIVE_SEC + WALK_SEC + 1).diner;
     expect(deliver(waiting, 0, { chai: 90 }).ok).toBe(false);
     expect(deliver(waiting, 3, { chai: 90 }).message).toBe('Nobody is sitting here');
   });
@@ -93,5 +96,40 @@ describe('customers', () => {
     const bad = bill({ ...base, qualities: [30, 30, 30] });
     expect(good.amount).toBeGreaterThan(bad.amount);
     expect(bad.mood).toBe('angry');
+  });
+
+  it('drives in, parks, walks to the seat, and the truck leaves after the driver', () => {
+    let d = withCustomer({ chai: 1, roti: 0, dal: 0 });
+    expect(d.customers[0].phase).toBe('driving');
+    expect(d.trucks[0].phase).toBe('arriving');
+    let r = advance(d, DRIVE_SEC + 0.5);
+    expect(r.events.some((e) => e.type === 'parked')).toBe(true);
+    expect(r.diner.customers[0].phase).toBe('arriving');
+    d = advance(r.diner, WALK_SEC + 0.5).diner;
+    d = deliver(d, 0, { chai: 90 }).diner;
+    r = advance(d, EAT_SEC + WALK_SEC + 1);
+    expect(r.diner.customers).toHaveLength(0);
+    expect(r.diner.trucks[0].phase).toBe('departing');
+    r = advance(r.diner, DEPART_SEC + 1);
+    expect(r.events.some((e) => e.type === 'departed')).toBe(true);
+    expect(r.diner.trucks).toHaveLength(0);
+  });
+
+  it('needs a free parking bay as well as a free seat', () => {
+    let d = { ...newDiner(0), nextArrivalMin: 1e9 };
+    for (let i = 0; i < BAY_COUNT; i++) {
+      const r = seatCustomer(d, { chai: 1, roti: 0, dal: 0 }, 99);
+      expect(r).not.toBeNull();
+      d = r!.diner;
+    }
+    expect(new Set(d.trucks.map((t) => t.bay)).size).toBe(BAY_COUNT);
+    expect(seatCustomer(d, { chai: 1, roti: 0, dal: 0 }, 99)).toBeNull();
+  });
+
+  it('can reserve a specific bay and name a story customer', () => {
+    const d = { ...newDiner(0), nextArrivalMin: 1e9 };
+    const r = seatCustomer(d, { chai: 1, roti: 0, dal: 0 }, SEATS, { name: 'Ballu Paaji', bay: 3 })!;
+    expect(r.customer.name).toBe('Ballu Paaji');
+    expect(r.customer.bay).toBe(3);
   });
 });

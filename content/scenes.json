@@ -1,0 +1,233 @@
+{
+  "opening": {
+    "title": "Opening: the first truck",
+    "shots": [
+      {
+        "duration": 4.5,
+        "from": [
+          -78,
+          6,
+          -42
+        ],
+        "to": [
+          -58,
+          5,
+          -39
+        ],
+        "lookFrom": [
+          -70,
+          2,
+          -28
+        ],
+        "lookTo": [
+          -38,
+          2,
+          -28
+        ],
+        "caption": "NH-44, Haryana · 6:00 AM"
+      },
+      {
+        "duration": 5.5,
+        "from": [
+          -24,
+          3.5,
+          -35
+        ],
+        "to": [
+          -14,
+          3,
+          -33
+        ],
+        "lookFrom": [
+          -18,
+          1.5,
+          -27
+        ],
+        "lookTo": [
+          -8,
+          1.2,
+          -19
+        ],
+        "caption": "Sher-e-Punjab Dhaba. Open since 1987."
+      },
+      {
+        "duration": 6,
+        "from": [
+          2.5,
+          2.4,
+          -5.5
+        ],
+        "to": [
+          0.5,
+          2.0,
+          -8
+        ],
+        "lookFrom": [
+          -7,
+          1.6,
+          -17
+        ],
+        "lookTo": [
+          -6,
+          1.2,
+          -8
+        ],
+        "caption": "The first trucker of the day parks and walks in"
+      },
+      {
+        "duration": 3.5,
+        "from": [
+          0.5,
+          2.0,
+          -8
+        ],
+        "to": "player",
+        "lookFrom": [
+          -6,
+          1.2,
+          -8
+        ],
+        "lookTo": "player",
+        "caption": "Bauji's dhaba is yours now. He wants chai."
+      }
+    ],
+    "spawns": [
+      {
+        "at": 0,
+        "order": {
+          "chai": 1,
+          "roti": 0,
+          "dal": 0
+        },
+        "bay": 2,
+        "look": 0
+      }
+    ]
+  },
+  "convoy": {
+    "title": "Chapter 1 finale: Ballu Paaji's convoy",
+    "shots": [
+      {
+        "duration": 5,
+        "from": [
+          32,
+          4,
+          -37
+        ],
+        "to": [
+          22,
+          4,
+          -35
+        ],
+        "lookFrom": [
+          -40,
+          2,
+          -28
+        ],
+        "lookTo": [
+          -8,
+          2,
+          -28
+        ],
+        "caption": "Chapter 1 complete"
+      },
+      {
+        "duration": 7,
+        "from": [
+          0,
+          6,
+          -9
+        ],
+        "to": [
+          3,
+          5,
+          -11
+        ],
+        "lookFrom": [
+          4,
+          1,
+          -25
+        ],
+        "lookTo": [
+          13,
+          1,
+          -18
+        ],
+        "caption": "Horns at dawn: Ballu Paaji's convoy"
+      },
+      {
+        "duration": 6,
+        "from": [
+          11,
+          1.9,
+          -8
+        ],
+        "to": [
+          8,
+          1.8,
+          -11
+        ],
+        "lookFrom": [
+          6,
+          1.6,
+          -17
+        ],
+        "lookTo": [
+          6,
+          1.5,
+          -13
+        ],
+        "caption": "Ballu Paaji: \"Oye! Where is Bauji's famous chai?\""
+      },
+      {
+        "duration": 3,
+        "from": [
+          8,
+          1.8,
+          -11
+        ],
+        "to": "player",
+        "lookFrom": [
+          6,
+          1.5,
+          -13
+        ],
+        "lookTo": "player",
+        "caption": "30 years on the Amritsar route. Do not disappoint him."
+      }
+    ],
+    "spawns": [
+      {
+        "at": 0,
+        "order": {
+          "chai": 1,
+          "roti": 3,
+          "dal": 1
+        },
+        "bay": 3,
+        "name": "Ballu Paaji",
+        "look": 7
+      },
+      {
+        "at": 2.5,
+        "order": {
+          "chai": 1,
+          "roti": 2,
+          "dal": 1
+        },
+        "bay": 4,
+        "look": 3
+      },
+      {
+        "at": 5,
+        "order": {
+          "chai": 1,
+          "roti": 0,
+          "dal": 0
+        },
+        "bay": 5,
+        "look": 5
+      }
+    ]
+  }
+}

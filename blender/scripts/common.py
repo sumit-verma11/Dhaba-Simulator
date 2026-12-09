@@ -127,6 +127,21 @@ def torus(name, major, minor, location, mat, segments=32):
     return obj
 
 
+def decal(name, width, height, location, rotation, mat):
+    """A flat quad with a full 0–1 UV map, for painted art applied in the game."""
+    w, h = width / 2, height / 2
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata([(-w, 0, -h), (w, 0, -h), (w, 0, h), (-w, 0, h)], [], [(0, 1, 2, 3)])
+    uv = mesh.uv_layers.new(name='UVMap')
+    for loop, coord in zip(mesh.loops, [(0, 0), (1, 0), (1, 1), (0, 1)]):
+        uv.data[loop.index].uv = coord
+    obj = _link(bpy.data.objects.new(name, mesh))
+    obj.location = location
+    obj.rotation_euler = rotation
+    obj.data.materials.append(mat)
+    return obj
+
+
 def export(filename):
     """Apply modifiers, join everything into one object and export a .glb."""
     os.makedirs(OUT_DIR, exist_ok=True)

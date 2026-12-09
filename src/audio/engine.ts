@@ -169,6 +169,28 @@ class SoundEngine {
           this.tone('sfx', { at: i * 0.45 + 0.17, freq: 1568, dur: 0.15, type: 'square', peak: 0.06 });
         }
         return;
+      case 'brake': // air brake hiss as a truck stops
+        this.tone('ambience', { freq: 90, to: 40, dur: 0.6, type: 'sawtooth', peak: 0.12, attack: 0.05 });
+        this.noiseHit('ambience', { at: 0.5, type: 'highpass', freq: 3500, dur: 1.1, peak: 0.5, attack: 0.02 });
+        return;
+      case 'engine': { // diesel engine revving away
+        const ctx = this.ctx;
+        const t = ctx.currentTime;
+        const o = ctx.createOscillator();
+        o.type = 'sawtooth';
+        o.frequency.setValueAtTime(45, t);
+        o.frequency.linearRampToValueAtTime(75, t + 1.5);
+        o.frequency.linearRampToValueAtTime(55, t + 3);
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = 300;
+        const g = ctx.createGain();
+        this.env(g, t, 0.3, 0.3, 2.8);
+        o.connect(lp).connect(g).connect(this.buses.ambience);
+        o.start(t);
+        o.stop(t + 3.2);
+        return;
+      }
       case 'whoosh': {
         const { f, t } = this.noiseHit('ambience', { type: 'lowpass', freq: 300, dur: 2.2, peak: 0.5, attack: 1.0 });
         f.frequency.linearRampToValueAtTime(1200, t + 1.0);
@@ -360,6 +382,8 @@ export type SoundName =
   | 'horn'
   | 'grumble'
   | 'ring'
-  | 'whoosh';
+  | 'whoosh'
+  | 'brake'
+  | 'engine';
 
 export const sound = new SoundEngine();

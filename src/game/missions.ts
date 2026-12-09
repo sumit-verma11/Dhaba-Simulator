@@ -11,7 +11,7 @@ export type Goal = {
   resetOn?: Signal; // progress resets when this signal happens
 };
 
-export type Mission = { id: string; title: string; goal: Goal; reward: number; done: string[] };
+export type Mission = { id: string; title: string; goal: Goal; reward: number; done: string[]; scene?: string };
 export type Chapter = { id: string; title: string; intro: string[]; missions: Mission[] };
 
 export type MissionState = { chapter: string; index: number; progress: number };

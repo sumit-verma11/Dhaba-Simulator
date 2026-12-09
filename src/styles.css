@@ -376,3 +376,62 @@ body,
   opacity: 0.6;
   text-align: right;
 }
+
+.bubble-name {
+  font-size: 12px;
+  color: #b81d24;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.letterbox {
+  position: fixed;
+  left: 0;
+  right: 0;
+  height: 12vh;
+  background: #000;
+  pointer-events: none;
+  animation: letterbox-in 0.6s ease-out;
+}
+
+.letterbox.top {
+  top: 0;
+}
+
+.letterbox.bottom {
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+@keyframes letterbox-in {
+  from {
+    height: 0;
+  }
+}
+
+.caption {
+  color: #fff4dc;
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
+  animation: caption-in 0.8s ease-out;
+}
+
+@keyframes caption-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.skip {
+  position: absolute;
+  right: 24px;
+  bottom: 14px;
+  color: rgba(255, 244, 220, 0.5);
+  font-size: 13px;
+}

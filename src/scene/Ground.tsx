@@ -1,7 +1,7 @@
 import { CuboidCollider, RigidBody } from '@react-three/rapier';
 import { usePbr } from './materials';
 import { palette } from './palette';
-import { HIGHWAY_Z } from './Highway';
+import { BAYS, BAY_Z, HIGHWAY_Z } from './layout';
 
 // Walkable plot around the dhaba (80 x 60 m). The player cannot leave it.
 const PLOT = { minX: -40, maxX: 40, minZ: -26, maxZ: 34 };
@@ -41,6 +41,14 @@ export function Ground() {
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.005, (HIGHWAY_Z - 6) / 2]} receiveShadow material={lot}>
         <planeGeometry args={[50, 16]} />
       </mesh>
+
+      {/* painted parking bay lines */}
+      {[...BAYS.map((x) => x - 3.4), ...BAYS.map((x) => x + 3.4)].map((x, i) => (
+        <mesh key={i} position={[x, 0.012, BAY_Z]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[0.15, 8]} />
+          <meshStandardMaterial color="#e8e0cc" roughness={0.9} />
+        </mesh>
+      ))}
 
       {/* mustard and wheat fields beyond the plot */}
       <Field position={[0, 120]} size={[600, 180]} color={palette.mustard} />

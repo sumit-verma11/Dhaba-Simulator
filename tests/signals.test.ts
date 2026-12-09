@@ -38,7 +38,7 @@ describe('signals', () => {
   it('reports a full thali served and the order completed', () => {
     const k = initialKitchen(0);
     let s: KitchenState = { ...k, diner: seatCustomer({ ...k.diner, nextArrivalMin: 1e9 }, { chai: 0, roti: 1, dal: 1 }, SEAT_COUNT)!.diner };
-    for (let i = 0; i < 100; i++) s = stepKitchen(s, 0.1, 400).state;
+    for (let i = 0; i < 260; i++) s = stepKitchen(s, 0.1, 400).state;
     s = { ...s, held: { kind: 'thali', roti: [90], dal: 92 } };
     expect(act(s, 'seat0').signals).toEqual(['served_item', 'order_complete', 'thali_served']);
   });

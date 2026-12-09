@@ -34,7 +34,11 @@ export function Interaction() {
   const groups = useRef<THREE.Object3D[]>([]);
 
   useFrame(() => {
-    if (!useGame.getState().playing) return;
+    const st = useGame.getState();
+    if (!st.playing || st.cinematic) {
+      if (st.focus) st.setFocus(null);
+      return;
+    }
     groups.current = [];
     scene.traverse((o) => o.name === 'interactable' && groups.current.push(o));
     raycaster.setFromCamera(centre, camera);
@@ -45,8 +49,8 @@ export function Interaction() {
 
   useEffect(() => {
     const onDown = (e: MouseEvent | KeyboardEvent) => {
-      const { playing, focus, use } = useGame.getState();
-      if (!playing || !focus) return;
+      const { playing, focus, use, cinematic } = useGame.getState();
+      if (!playing || !focus || cinematic) return;
       if (e instanceof KeyboardEvent && e.code !== 'KeyE') return;
       use(focus);
     };
