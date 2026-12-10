@@ -1,0 +1,22 @@
+{
+  "items": {
+    "milk": { "name": "Milk", "unit": "L", "price": 55, "pack": 5, "capacity": 30, "start": 12, "perishable": true, "low": 2 },
+    "atta": { "name": "Atta", "unit": "kg", "price": 38, "pack": 10, "capacity": 50, "start": 20, "low": 2 },
+    "dal": { "name": "Dal", "unit": "kg", "price": 120, "pack": 5, "capacity": 20, "start": 4, "low": 1 },
+    "aloo": { "name": "Aloo", "unit": "kg", "price": 30, "pack": 5, "capacity": 25, "start": 5, "low": 1 },
+    "curd": { "name": "Dahi", "unit": "kg", "price": 70, "pack": 2, "capacity": 10, "start": 2, "perishable": true, "low": 1 },
+    "gas": { "name": "Gas cylinder", "unit": "%", "price": 9.5, "pack": 100, "capacity": 100, "start": 100, "low": 15 }
+  },
+  "use": {
+    "chai": { "milk": 1 },
+    "dough": { "atta": 0.1 },
+    "dalBatch": { "dal": 1 },
+    "paratha": { "aloo": 0.2 },
+    "lassiBatch": { "curd": 1, "milk": 0.5 }
+  },
+  "gasPerBurnerSec": 0.1,
+  "spoilOvernight": 0.5,
+  "express": { "markup": 1.5, "hours": 2 },
+  "delivery": { "hour": 6 },
+  "raju": { "hour": 7, "litres": 8, "price": 50, "maxLitres": 20 }
+}

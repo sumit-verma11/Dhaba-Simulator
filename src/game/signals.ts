@@ -23,8 +23,35 @@ export type Signal =
   | 'fail'
   | 'cleared'
   | 'washed'
+  | 'stuffed'
+  | 'paratha_on'
+  | 'flipped'
+  | 'ghee'
+  | 'butter'
+  | 'perfect_roll'
+  | 'paratha_cooked'
+  | 'perfect_paratha'
+  | 'curd_in'
+  | 'churned'
+  | 'lassi_poured'
+  | 'malai'
+  // from the phone
+  | 'ordered'
+  | 'hired'
   // from the simulation tick
   | 'chai_cold'
+  | 'paratha_ready'
+  | 'paratha_burnt'
+  | 'gas_out'
+  | 'delivered'
+  | 'raju'
+  | 'low_stock'
+  | 'review'
+  | 'rating'
+  | 'vip_done'
+  | 'family_served'
+  | 'student_served'
+  | 'chotu'
   | 'boiling'
   | 'spilled'
   | 'roti_ready'
@@ -43,9 +70,13 @@ export function signalsFor(before: KitchenState, after: KitchenState, target: Ta
   const out: Signal[] = [];
   if (before === after) return ['fail'];
 
-  // roti clapping
+  // rhythm minigames: clapping roti, rolling paratha, churning lassi
   if (before.clap && after.clap && after.clap.scores.length > before.clap.scores.length) {
     out.push(after.clap.scores[after.clap.scores.length - 1] >= 0.4 ? 'clap_good' : 'clap_miss');
+    return out;
+  }
+  if (before.clap && !after.clap && (before.clap.kind ?? 'roti') !== 'roti') {
+    out.push(before.clap.kind === 'lassi' ? 'clap_good' : 'slap');
     return out;
   }
   if (before.clap && !after.clap) {
@@ -60,6 +91,7 @@ export function signalsFor(before: KitchenState, after: KitchenState, target: Ta
     (k) => after.pan.contents[k as keyof typeof after.pan.contents] && !before.pan.contents[k as keyof typeof before.pan.contents],
   );
   if (ingredientAdded) out.push('ingredient');
+  if (!before.matka.sugar && after.matka.sugar) out.push('ingredient');
   if (!before.pan.flame && after.pan.flame) out.push('flame_on');
   if (before.pan.flame && !after.pan.flame) out.push('flame_off');
   if (before.held?.kind === 'glass' && after.held?.kind === 'chai') out.push('poured');
@@ -71,6 +103,17 @@ export function signalsFor(before: KitchenState, after: KitchenState, target: Ta
   }
   if (!before.dal.tadka && after.dal.tadka) out.push('tadka');
   if (before.dal.cookingSec === 0 && after.dal.cookingSec > 0) out.push('batch');
+
+  // paratha and lassi
+  if (before.held?.kind === 'dough' && after.held?.kind === 'stuffed') out.push('stuffed');
+  if (after.tawa.parathas.length > before.tawa.parathas.length) out.push('paratha_on');
+  if (target === 'tawa' && !before.held && after.tawa !== before.tawa && after.tawa.parathas.length === before.tawa.parathas.length) out.push('flipped');
+  if (target === 'ghee' && after.tawa !== before.tawa) out.push('ghee');
+  if (before.held?.kind === 'thali' && after.held?.kind === 'thali' && !before.held.butter && after.held.butter) out.push('butter');
+  if (!before.matka.curd && after.matka.curd) out.push('curd_in');
+  if (before.held?.kind === 'glass' && after.held?.kind === 'lassi') out.push('lassi_poured');
+  if (before.held?.kind === 'lassi' && after.held?.kind === 'lassi' && !before.held.malai && after.held.malai) out.push('malai');
+  if (target === 'tawa' && before.held?.kind === 'thali' && after.tawa.parathas.length < before.tawa.parathas.length) out.push('pull_roti');
 
   // serving
   if (target.startsWith('seat') && before.diner !== after.diner) {

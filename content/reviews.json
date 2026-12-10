@@ -1,0 +1,30 @@
+{
+  "trucker": {
+    "5": ["Chai like my mother made. Stopping here every trip.", "Roti hot, dal with tadka. Bas, aur kya chahiye!", "Best dhaba between Panipat and Karnal."],
+    "4": ["Good food, honest price.", "Chai was strong. I will come back.", "Solid thali. Parking is easy."],
+    "3": ["Theek-thaak. The plaza is cleaner, this is cheaper.", "Food okay, service slow."],
+    "2": ["Waited too long. Roti was cold.", "Dirty plates on the charpai. Not like Bauji's days."],
+    "1": ["Sat for ages, nobody came. Never again.", "Left hungry. Missed my delivery slot."]
+  },
+  "family": {
+    "5": ["The kids loved the parathas with white butter!", "Clean, tasty, and the lassi was thick. Perfect road-trip stop.", "Felt like eating at Nani's house."],
+    "4": ["Lovely parathas. A little wait but worth it.", "Good food for the family. Will stop on the way back."],
+    "3": ["Food fine, but the place needs a wipe.", "Okay for a quick stop."],
+    "2": ["Flies on the table. We left the lassi.", "Took too long with hungry children."],
+    "1": ["Unhygienic and slow. Avoid with family.", "We walked out. Nobody served us."]
+  },
+  "student": {
+    "5": ["Cutting chai for ten rupees? Legendary.", "Lassi so thick the spoon stands up. 10/10.", "Our new hangout spot."],
+    "4": ["Cheap and tasty. Good vibes.", "Chai on point."],
+    "3": ["Decent. A bit slow.", "Fine for the price."],
+    "2": ["Waited forever for two chais.", "Glass was not clean bro."],
+    "1": ["Nobody even looked at us.", "Skip."]
+  },
+  "vip": {
+    "5": ["Hidden gem alert! This dhaba on NH-44 made me cry happy tears. Go NOW.", "Best aloo paratha of my life. Full video coming!"],
+    "4": ["Really good parathas, honest people. Recommended!", "Worth the stop. The lassi was a dream."],
+    "3": ["It was... fine. Not sure it is worth the drive.", "Average. Expected more from the hype."],
+    "2": ["Disappointing. Cold food and a dirty table.", "Not recommended, sorry guys."],
+    "1": ["Worst stop of the trip. Do not go.", "I waited forever. Unsubscribe from this dhaba."]
+  }
+}

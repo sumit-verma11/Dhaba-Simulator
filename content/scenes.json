@@ -229,5 +229,202 @@
         "look": 5
       }
     ]
+  },
+  "vlogger": {
+    "title": "Chapter 2 boss: Tasty Tanu arrives",
+    "shots": [
+      {
+        "duration": 5,
+        "from": [
+          -60,
+          5,
+          -36
+        ],
+        "to": [
+          -40,
+          4,
+          -35
+        ],
+        "lookFrom": [
+          -80,
+          1.5,
+          -28
+        ],
+        "lookTo": [
+          -30,
+          1.2,
+          -28
+        ],
+        "caption": "11:00 AM · a white hatchback with a ring light on the dashboard"
+      },
+      {
+        "duration": 6,
+        "from": [
+          -3,
+          3,
+          -11
+        ],
+        "to": [
+          -4,
+          2.4,
+          -13
+        ],
+        "lookFrom": [
+          -7,
+          1.2,
+          -20
+        ],
+        "lookTo": [
+          -7,
+          1,
+          -17
+        ],
+        "caption": "Tasty Tanu · 2 million followers"
+      },
+      {
+        "duration": 5,
+        "from": [
+          -2,
+          1.8,
+          -8
+        ],
+        "to": [
+          -3,
+          1.7,
+          -6
+        ],
+        "lookFrom": [
+          -6,
+          1.4,
+          -15
+        ],
+        "lookTo": [
+          -5,
+          1.2,
+          -4
+        ],
+        "caption": "Tanu: \"Hi guys! Today we are at a real old-school dhaba on NH-44...\""
+      },
+      {
+        "duration": 3,
+        "from": [
+          -3,
+          1.7,
+          -6
+        ],
+        "to": "player",
+        "lookFrom": [
+          -5,
+          1.2,
+          -4
+        ],
+        "lookTo": "player",
+        "caption": "Aloo parathas, a lassi and a chai. Make them count."
+      }
+    ],
+    "spawns": [
+      {
+        "at": 0,
+        "order": {
+          "paratha": 2,
+          "lassi": 1,
+          "chai": 1
+        },
+        "bay": 2,
+        "name": "Tasty Tanu",
+        "look": 11,
+        "kind": "vip"
+      }
+    ]
+  },
+  "viral": {
+    "title": "Chapter 2 finale: gone viral",
+    "shots": [
+      {
+        "duration": 5,
+        "from": [
+          0,
+          7,
+          -12
+        ],
+        "to": [
+          0,
+          5,
+          -15
+        ],
+        "lookFrom": [
+          0,
+          1,
+          -24
+        ],
+        "lookTo": [
+          0,
+          1.5,
+          -18
+        ],
+        "caption": "\"Hidden gem on NH-44\" · 2.1M views"
+      },
+      {
+        "duration": 6,
+        "from": [
+          -18,
+          3,
+          -22
+        ],
+        "to": [
+          14,
+          3,
+          -22
+        ],
+        "lookFrom": [
+          -10,
+          1,
+          -17
+        ],
+        "lookTo": [
+          20,
+          1,
+          -17
+        ],
+        "caption": "By evening, cars are turning off the highway"
+      },
+      {
+        "duration": 4,
+        "from": [
+          2,
+          2.2,
+          -7
+        ],
+        "to": "player",
+        "lookFrom": [
+          0,
+          1.2,
+          -3
+        ],
+        "lookTo": "player",
+        "caption": "Chapter 2 complete"
+      }
+    ],
+    "spawns": [
+      {
+        "at": 0.5,
+        "order": {
+          "paratha": 3,
+          "lassi": 2
+        },
+        "bay": 0,
+        "look": 4,
+        "kind": "family"
+      },
+      {
+        "at": 3,
+        "order": {
+          "chai": 2
+        },
+        "bay": 5,
+        "look": 9,
+        "kind": "student"
+      }
+    ]
   }
 }

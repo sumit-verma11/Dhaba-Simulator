@@ -1,16 +1,38 @@
 import { create } from 'zustand';
-import { seatCustomer, emptyStats, type DayStats, type Order, type SeatOptions } from './customers';
+import { seatCustomer, emptyStats, fullOrder, type ArrivalRules, type DayStats, type Order, type SeatOptions } from './customers';
 import { freshDal } from './dal';
-import { SEAT_COUNT, initialKitchen, interact, stepKitchen, type KitchenState, type Target } from './kitchen';
+import { SEAT_COUNT, initialKitchen, interact, spend, stepKitchen, type KitchenState, type Target } from './kitchen';
 import { SCENES, dueSpawns, sceneDuration, type SceneId, type Spawn } from './cinematics';
-import { CHAPTER_1, applySignals, newDay, startMissions, type MissionState, type SignalHit } from './missions';
+import {
+  CHAPTER_1,
+  CHAPTER_2,
+  applySignals,
+  chapterOf,
+  newDay,
+  rollChapter,
+  startMissions,
+  unlocked,
+  type MissionState,
+  type SignalHit,
+} from './missions';
+import { overnight, placeOrder, setRaju as setRajuLitres, type Item } from './pantry';
+import type { Review } from './reputation';
+import { CHOTU, newChotu } from './staff';
 import { clapPhase } from './roti';
-import { makeSave, readSave, writeSave, clearSave, type SaveGame } from './save';
+import { DEFAULT_SETTINGS, makeSave, readSave, writeSave, clearSave, type SaveGame, type Settings } from './save';
 import { signalsFor, type Signal } from './signals';
 import { DAY_START_MIN, advanceMinutes, isDayOver } from './time';
 
 export type Toast = { id: number; text: string };
-export type DayReport = { day: number; stats: DayStats; cash: number };
+export type DayReport = {
+  day: number;
+  stats: DayStats;
+  cash: number;
+  ratingFrom: number;
+  ratingTo: number;
+  hygiene: number;
+  reviews: Review[];
+};
 export type PhoneCall = { from: string; lines: string[]; index: number };
 /** Sounds to play: gameplay signals plus a few UI sounds. Read by the audio layer. */
 export type Cue = { id: number; signals: Signal[]; ui: ('ring' | 'mission')[] };
@@ -22,15 +44,18 @@ export type GameState = {
   started: boolean; // a game (new or continued) has begun
   kitchen: KitchenState;
   missions: MissionState;
+  settings: Settings;
   focus: Target | null; // what the crosshair is on
   toast: Toast | null;
   call: PhoneCall | null;
   cue: Cue | null;
-  clapStart: number; // performance.now() when the clap minigame started
+  clapStart: number; // performance.now() when the rhythm minigame started
   report: DayReport | null; // shown after a day ends
   savedGame: SaveGame | null; // found in storage at boot
   cinematic: { id: SceneId; t: number } | null; // a scene is playing; the player watches
   pendingCall: PhoneCall | null; // Bauji calls once the scene ends
+  phoneOpen: boolean; // the supplier / staff / reviews phone is up
+  ratingAtDawn: number;
   tick: (realDeltaSec: number) => void;
   setPlaying: (playing: boolean) => void;
   setFocus: (focus: Target | null) => void;
@@ -40,9 +65,14 @@ export type GameState = {
   newGame: () => void;
   continueGame: () => void;
   startNextDay: () => void;
-  spawnCustomer: (order: Order, opts?: SeatOptions) => void;
+  spawnCustomer: (order: Partial<Order>, opts?: SeatOptions) => void;
   playScene: (id: SceneId, after?: PhoneCall | null) => void;
   skipScene: () => void;
+  setPhone: (open: boolean) => void;
+  orderSupply: (item: Item, express?: boolean) => void;
+  setRaju: (litres: number) => void;
+  hireChotu: () => void;
+  setFreeDal: (on: boolean) => void;
 };
 
 export const STARTING_CASH = 2000;
@@ -56,6 +86,17 @@ function initialMinutes(): number {
   const hour = Number(params.get('hour'));
   return Number.isFinite(hour) && hour > 0 ? hour * 60 : DAY_START_MIN + 60; // default 6 AM
 }
+// Dev/test helper: ?chapter=2 starts in chapter 2 (parathas, lassi, families).
+function initialMissions(): MissionState {
+  const n = Number(params.get('chapter'));
+  return n === 2 ? startMissions(CHAPTER_2) : startMissions();
+}
+
+/** Arrival rules from what the story has unlocked plus the player's settings. */
+export function rulesFor(missions: MissionState, settings: Settings, rating = 2): ArrivalRules {
+  const u = unlocked(missions);
+  return { menu: u.dishes, kinds: u.customers, rating, freeDal: settings.freeDal };
+}
 
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 export const currentClapPhase = (start: number) => clapPhase((now() - start) / 1000);
@@ -64,29 +105,37 @@ let toastId = 0;
 let cueId = 0;
 
 export const useGame = create<GameState>((set, get) => {
-  /** Feeds signals to the missions; pays rewards, rings Bauji, saves. */
+  const save = () => {
+    const s = get();
+    const k = s.kitchen;
+    writeSave(storage, makeSave(s.day, k.cash, s.missions, { pantry: k.pantry, rep: k.rep, chotu: k.chotu.hired, settings: s.settings }));
+  };
+
+  /** Feeds signals to the missions; pays rewards, rings Bauji, opens the next chapter, saves. */
   const progress = (hits: SignalHit[]) => {
     const s = get();
     const r = applySignals(s.missions, hits);
     if (r.state === s.missions) return;
     set({ missions: r.state });
     if (r.completed.length === 0) return;
-    const reward = r.completed.reduce((sum, m) => sum + m.reward, 0);
-    const k = get().kitchen;
-    const call: PhoneCall = { from: 'Bauji', lines: r.completed.flatMap((m) => m.done), index: 0 };
-    set({
-      kitchen: { ...k, cash: k.cash + reward },
-      cue: { id: ++cueId, signals: [], ui: ['mission', 'ring'] },
-    });
-    const scene = r.completed.find((m) => m.scene)?.scene as SceneId | undefined;
+    const reward = r.completed.reduce((sum, m) => sum + (m.good ? m.reward : 0), 0);
+    let k = get().kitchen;
+    // a vlogger's verdict moves the rating on its own
+    const swing = r.completed.reduce((sum, m) => sum + (m.rating ? (m.good ? m.rating : -m.rating) : 0), 0);
+    if (swing) k = { ...k, rep: { ...k.rep, rating: Math.max(1, Math.min(5, k.rep.rating + swing)) } };
+    const lines = r.completed.flatMap((m) => (m.good ? m.done : m.doneBad ?? m.done));
+    const call: PhoneCall = { from: 'Bauji', lines, index: 0 };
+    const missions = rollChapter(get().missions);
+    set({ kitchen: { ...k, cash: k.cash + reward }, missions, cue: { id: ++cueId, signals: [], ui: ['mission', 'ring'] } });
+    const last = r.completed[r.completed.length - 1];
+    const scene = (last.good ? last.scene : last.badScene) as SceneId | undefined;
     if (scene && SCENES[scene]) get().playScene(scene, call);
     else set({ call });
-    const last = r.completed[r.completed.length - 1];
     get().say(`Mission complete: ${last.title}${reward ? ` · +₹${reward}` : ''}`);
-    writeSave(storage, makeSave(get().day, get().kitchen.cash, get().missions));
+    save();
   };
 
-  const spawn = (sp: Spawn) => get().spawnCustomer(sp.order, { bay: sp.bay, name: sp.name, look: sp.look });
+  const spawn = (sp: Spawn) => get().spawnCustomer(sp.order, { bay: sp.bay, name: sp.name, look: sp.look, kind: sp.kind });
 
   const endScene = () => {
     const call = get().pendingCall;
@@ -104,13 +153,29 @@ export const useGame = create<GameState>((set, get) => {
     else set({ cinematic: { ...c, t } });
   };
 
+  /** Settings and story unlocks feed the kitchen's arrival rules. */
+  const syncRules = () => {
+    const s = get();
+    set({ kitchen: { ...s.kitchen, rules: rulesFor(s.missions, s.settings, s.kitchen.rep.rating) } });
+  };
+
+  /** A chapter that has just opened: Bauji calls with its introduction. */
+  const chapterIntro = (missions: MissionState): PhoneCall | null => {
+    if (!missions.intro) return null;
+    return { from: 'Bauji', lines: chapterOf(missions).intro, index: 0 };
+  };
+
+  const startMissionsNow = initialMissions();
+  const firstKitchen = initialKitchen(STARTING_CASH, initialMinutes(), 1, { rules: rulesFor(startMissionsNow, DEFAULT_SETTINGS) });
+
   return {
     day: 1,
     minutes: initialMinutes(),
     playing: false,
     started: TEST_MODE,
-    kitchen: initialKitchen(STARTING_CASH, initialMinutes()),
-    missions: startMissions(),
+    kitchen: firstKitchen,
+    missions: startMissionsNow,
+    settings: DEFAULT_SETTINGS,
     focus: null,
     toast: null,
     call: null,
@@ -120,13 +185,27 @@ export const useGame = create<GameState>((set, get) => {
     savedGame: readSave(storage),
     cinematic: null,
     pendingCall: null,
+    phoneOpen: false,
+    ratingAtDawn: firstKitchen.rep.rating,
 
     tick: (dt) => {
       const s = get();
-      if (!s.playing) return;
+      if (!s.playing || s.phoneOpen) return;
       const minutes = advanceMinutes(s.minutes, dt);
       if (isDayOver(minutes)) {
-        set({ playing: false, report: { day: s.day, stats: s.kitchen.diner.stats, cash: s.kitchen.cash } });
+        // close up: pay Chotu, and milk and dahi go sour overnight
+        let k = s.kitchen;
+        const wages = k.chotu.hired ? CHOTU.wage : 0;
+        if (wages) k = { ...k, cash: k.cash - wages };
+        const night = overnight(k.pantry);
+        const stats = { ...k.diner.stats, wages, spoiled: night.lostValue };
+        k = { ...k, pantry: night.pantry, diner: { ...k.diner, stats } };
+        const reviews = k.rep.reviews.filter((r) => r.day === s.day);
+        set({
+          playing: false,
+          kitchen: k,
+          report: { day: s.day, stats, cash: k.cash, ratingFrom: s.ratingAtDawn, ratingTo: k.rep.rating, hygiene: k.rep.hygiene, reviews },
+        });
         if (typeof document !== 'undefined') document.exitPointerLock?.();
         return;
       }
@@ -137,6 +216,7 @@ export const useGame = create<GameState>((set, get) => {
       set({ cue: { id: ++cueId, signals: r.events.map((e) => e.signal), ui: [] } });
       for (const e of r.events) if (e.message) get().say(e.message);
       progress(r.events.map((e) => ({ signal: e.signal, amount: e.amount })));
+      if (r.events.some((e) => e.signal === 'rating')) syncRules();
     },
 
     setPlaying: (playing) => set({ playing }),
@@ -147,7 +227,7 @@ export const useGame = create<GameState>((set, get) => {
       const s = get();
       const r = interact(s.kitchen, target, { clapPhase: clapPhaseOverride ?? currentClapPhase(s.clapStart) });
       const startedClap = !s.kitchen.clap && r.state.clap;
-      const signals = signalsFor(s.kitchen, r.state, target);
+      const signals = [...signalsFor(s.kitchen, r.state, target), ...(r.signals ?? [])];
       set({ kitchen: r.state, cue: { id: ++cueId, signals, ui: [] }, ...(startedClap ? { clapStart: now() } : {}) });
       if (r.message) get().say(r.message);
       progress(signals.map((signal) => ({ signal })));
@@ -161,49 +241,73 @@ export const useGame = create<GameState>((set, get) => {
 
     newGame: () => {
       clearSave(storage);
+      const missions = startMissions();
+      const kitchen = initialKitchen(STARTING_CASH, DAY_START_MIN + 60, 1, { rules: rulesFor(missions, DEFAULT_SETTINGS) });
       set({
         started: true,
         day: 1,
         minutes: DAY_START_MIN + 60,
-        kitchen: initialKitchen(STARTING_CASH, DAY_START_MIN + 60),
-        missions: startMissions(),
+        kitchen,
+        missions,
+        settings: DEFAULT_SETTINGS,
         report: null,
         savedGame: null,
         call: null,
+        ratingAtDawn: kitchen.rep.rating,
       });
-      writeSave(storage, makeSave(1, STARTING_CASH, startMissions()));
+      save();
       get().playScene('opening', { from: 'Bauji', lines: CHAPTER_1.intro, index: 0 });
     },
     continueGame: () => {
-      const save = get().savedGame;
-      if (!save) return get().newGame();
+      const saved = get().savedGame;
+      if (!saved) return get().newGame();
+      const missions = newDay(saved.missions);
+      const intro = chapterIntro(saved.missions);
+      const kitchen = initialKitchen(saved.cash, DAY_START_MIN, saved.day, {
+        pantry: saved.pantry,
+        rep: saved.rep,
+        chotu: newChotu(saved.chotu),
+        rules: rulesFor(missions, saved.settings, saved.rep.rating),
+      }, saved.day);
       set({
         started: true,
-        day: save.day,
+        day: saved.day,
         minutes: DAY_START_MIN,
-        kitchen: initialKitchen(save.cash, DAY_START_MIN, save.day),
-        missions: save.missions,
+        kitchen,
+        missions,
+        settings: saved.settings,
         report: null,
+        ratingAtDawn: kitchen.rep.rating,
+        ...(intro ? { call: intro, cue: { id: ++cueId, signals: [], ui: ['ring'] } } : {}),
       });
     },
 
     startNextDay: () => {
       const s = get();
-      const k = initialKitchen(s.kitchen.cash, DAY_START_MIN, s.day + 1);
+      const day = s.day + 1;
       const missions = newDay(s.missions);
+      const intro = chapterIntro(s.missions);
+      const k = initialKitchen(s.kitchen.cash, DAY_START_MIN, day, {
+        pantry: s.kitchen.pantry,
+        rep: s.kitchen.rep,
+        chotu: s.kitchen.chotu,
+        rules: rulesFor(missions, s.settings, s.kitchen.rep.rating),
+      }, day);
       set({
-        day: s.day + 1,
+        day,
         minutes: DAY_START_MIN,
         report: null,
         missions,
+        ratingAtDawn: k.rep.rating,
         kitchen: { ...k, dal: freshDal(), diner: { ...k.diner, stats: emptyStats() } },
+        ...(intro ? { call: intro, cue: { id: ++cueId, signals: [], ui: ['ring'] } } : {}),
       });
-      writeSave(storage, makeSave(s.day + 1, s.kitchen.cash, missions));
+      save();
     },
 
     spawnCustomer: (order, opts) => {
       const k = get().kitchen;
-      const r = seatCustomer(k.diner, order, SEAT_COUNT, opts);
+      const r = seatCustomer(k.diner, fullOrder(order), SEAT_COUNT, opts);
       if (r) set({ kitchen: { ...k, diner: r.diner } });
     },
 
@@ -219,8 +323,46 @@ export const useGame = create<GameState>((set, get) => {
       dueSpawns(SCENES[c.id], c.t, 1e9).forEach(spawn);
       endScene();
     },
+
+    setPhone: (open) => {
+      if (get().cinematic || get().report) return;
+      set({ phoneOpen: open });
+    },
+    orderSupply: (item, express = false) => {
+      const s = get();
+      const k = s.kitchen;
+      const r = placeOrder(k.pantry, item, express, k.cash, s.day, s.minutes);
+      get().say(r.message);
+      if (!r.ok) {
+        set({ cue: { id: ++cueId, signals: ['fail'], ui: [] } });
+        return;
+      }
+      set({ kitchen: spend({ ...k, pantry: r.pantry }, r.cost), cue: { id: ++cueId, signals: ['ordered'], ui: [] } });
+      progress([{ signal: 'ordered' }]);
+    },
+    setRaju: (litres) => {
+      const k = get().kitchen;
+      set({ kitchen: { ...k, pantry: setRajuLitres(k.pantry, litres) } });
+    },
+    hireChotu: () => {
+      const s = get();
+      const k = s.kitchen;
+      if (k.chotu.hired) return;
+      if (!unlocked(s.missions).staff) return get().say('Bauji says: first learn the work yourself');
+      if (k.cash < CHOTU.hireCost) return get().say(`Chotu wants ₹${CHOTU.hireCost} advance`);
+      set({ kitchen: spend({ ...k, chotu: newChotu(true) }, CHOTU.hireCost), cue: { id: ++cueId, signals: ['hired'], ui: [] } });
+      get().say(`Chotu hired! ₹${CHOTU.hireCost} advance, ₹${CHOTU.wage} a day`);
+      progress([{ signal: 'hired' }]);
+      save();
+    },
+    setFreeDal: (on) => {
+      set({ settings: { ...get().settings, freeDal: on } });
+      syncRules();
+      get().say(on ? 'Free dal for truckers, like Bauji always did' : 'Dal is ₹30 again');
+    },
   };
 });
+
 
 // Test hook: ?shot exposes the store so headless scripts can drive the game.
 if (typeof window !== 'undefined' && TEST_MODE) {

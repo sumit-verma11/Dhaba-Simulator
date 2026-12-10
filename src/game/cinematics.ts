@@ -1,14 +1,14 @@
 // Cinematic scenes: camera shots with captions, plus customers who arrive on cue.
 // Scenes are data (content/scenes.json); this module evaluates them over time.
 import scenesData from '../../content/scenes.json';
-import type { Order } from './customers';
+import type { CustomerKind, Order } from './customers';
 
 export type Vec3 = [number, number, number];
 /** "player" means: wherever the player's own camera is, so the scene hands control back smoothly. */
 export type Point = Vec3 | 'player';
 
 export type Shot = { duration: number; from: Vec3; to: Point; lookFrom: Vec3; lookTo: Point; caption?: string };
-export type Spawn = { at: number; order: Order; bay?: number; name?: string; look?: number };
+export type Spawn = { at: number; order: Partial<Order>; bay?: number; name?: string; look?: number; kind?: CustomerKind };
 export type Scene = { title: string; shots: Shot[]; spawns: Spawn[] };
 export type SceneId = keyof typeof scenesData;
 

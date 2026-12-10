@@ -8,6 +8,16 @@
     "Listen for the air horns. When a truck turns into the lot, a hungry driver is two minutes away. Have the chai ready.",
     "Start with chai. A trucker forgives anything for a good glass of chai. My recipe card is on the wall."
   ],
+  "unlocks": {
+    "dishes": [
+      "chai",
+      "roti",
+      "dal"
+    ],
+    "customers": [
+      "trucker"
+    ]
+  },
   "missions": [
     {
       "id": "first_chai",

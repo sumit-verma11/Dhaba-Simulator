@@ -4,10 +4,13 @@
     "leaves": 3,
     "ginger": 2,
     "sugar": 1,
-    "milk": 8,
-    "dough": 2,
+    "milk": 0,
+    "dough": 0,
     "tadka": 5,
-    "dalBatch": 80
+    "dalBatch": 15,
+    "ghee": 4,
+    "butter": 5,
+    "malai": 4
   },
   "stock": {
     "thalis": 6,

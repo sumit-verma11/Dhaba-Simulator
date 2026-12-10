@@ -60,9 +60,10 @@ describe('kitchen interactions', () => {
     expect(r.state.held).toBeNull();
     expect(r.state.diner.customers[0].phase).toBe('eating');
     const after = waitUntil(r.state, (x) => x.diner.stats.served === 1);
-    // full price + tip, minus ingredients (patti 3, cheeni 1, adrak 2, doodh 8)
-    expect(after.cash).toBe(100 + 10 + 5 - 14);
-    expect(after.diner.stats.spent).toBe(14);
+    // full price + tip, minus small ingredients (patti 3, cheeni 1, adrak 2); the milk comes from the pantry
+    expect(after.cash).toBe(100 + 10 + 5 - 6);
+    expect(after.diner.stats.spent).toBe(6);
+    expect(after.pantry.stock.milk).toBe(11);
   });
 
   it('claps dough into the tandoor and serves roti with dal on a thali', () => {
@@ -91,7 +92,8 @@ describe('kitchen interactions', () => {
   it('cooks a new batch of dal when the handi is empty, for a price', () => {
     let s = { ...initialKitchen(500), dal: { servings: 0, tadka: false, cookingSec: 0 } };
     s = use(s, 'dal_pot');
-    expect(s.cash).toBe(420);
+    expect(s.cash).toBe(485); // ₹15 of masala; the dal itself comes from the pantry
+    expect(s.pantry.stock.dal).toBe(3);
     s = waitUntil(s, (x) => x.dal.servings > 0);
     expect(s.dal.servings).toBe(10);
   });
@@ -105,18 +107,28 @@ describe('kitchen interactions', () => {
 
   it('shows what a seated customer wants', () => {
     const s = withCustomer({ chai: 1, roti: 2, dal: 1 });
-    expect(promptFor(s, 'seat0')).toBe('Wants 2 roti · dal · chai');
+    expect(promptFor(s, 'seat0')).toBe('Trucker wants 2 roti · dal · chai');
     expect(promptFor(s, 'seat1')).toBe('Empty charpai');
     expect(WALK_SEC).toBeGreaterThan(0);
   });
 
-  it('charges for ingredients, dough and tadka', () => {
+  it('charges for spices and uses pantry stock for milk and atta', () => {
     let s = initialKitchen(1000);
     s = use(s, 'water', 'patila', 'leaves', 'patila', 'milk', 'patila', 'tadka');
-    expect(s.cash).toBe(1000 - 3 - 8 - 5);
+    expect(s.cash).toBe(1000 - 3 - 5);
+    expect(s.pantry.stock.milk).toBe(11);
     s = use(s, 'dough', 'tandoor', 'tandoor', 'tandoor', 'tandoor');
-    expect(s.cash).toBe(1000 - 3 - 8 - 5 - 2);
-    expect(s.diner.stats.spent).toBe(18);
+    expect(s.pantry.stock.atta).toBeCloseTo(19.9);
+    expect(s.diner.stats.spent).toBe(8);
+  });
+
+  it('cannot cook without stock', () => {
+    let s = initialKitchen(1000);
+    s = { ...s, pantry: { ...s.pantry, stock: { ...s.pantry.stock, milk: 0, atta: 0 } } };
+    s = use(s, 'water', 'patila', 'leaves', 'patila');
+    const r = interact(use(s, 'milk'), 'patila');
+    expect(r.message).toMatch(/Out of milk/);
+    expect(interact(initialKitchen(0, 360, 1, { pantry: s.pantry }), 'dough').message).toMatch(/Out of atta/);
   });
 
   it('has a limited stock of clean glasses and thalis', () => {

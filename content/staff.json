@@ -1,0 +1,16 @@
+{
+  "chotu": {
+    "name": "Chotu",
+    "hireCost": 1000,
+    "wage": 150,
+    "walkSec": 4,
+    "scrubSec": 1.5,
+    "lines": [
+      "Chotu: Bhaiya, ek dum chamak gaya!",
+      "Chotu: I fixed the tap with a hair clip. Jugaad!",
+      "Chotu: That trucker said our chai beats the plaza's. I agreed loudly.",
+      "Chotu: Bauji called. I told him you are a genius. You are welcome.",
+      "Chotu: One day I will open a dhaba on the moon. Lunar parathas."
+    ]
+  }
+}

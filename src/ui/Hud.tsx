@@ -3,7 +3,7 @@ import { currentClapPhase, useGame } from '../game/store';
 import { formatClock } from '../game/time';
 import { heldLabel, promptFor } from '../game/kitchen';
 import { CLAPS_NEEDED } from '../game/roti';
-import { CHAPTER_1, currentMission, progressLabel } from '../game/missions';
+import { chapterOf, currentMission, progressLabel } from '../game/missions';
 import { SCENES, frameAt } from '../game/cinematics';
 import { sound } from '../audio/engine';
 import { lockPointer } from '../scene/Player';
@@ -178,8 +178,10 @@ function MissionTracker() {
   const m = currentMission(missions);
   return (
     <div className="mission">
-      <div className="mission-chapter">{CHAPTER_1.title}</div>
-      {m ? (
+      <div className="mission-chapter">{chapterOf(missions).title}</div>
+      {missions.intro ? (
+        <div className="mission-title">Opens tomorrow morning</div>
+      ) : m ? (
         <>
           <div className="mission-title">{m.title}</div>
           <div className="mission-progress">{progressLabel(missions)}{m.reward ? ` · reward ₹${m.reward}` : ''}</div>

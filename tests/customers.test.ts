@@ -44,7 +44,7 @@ describe('customers', () => {
   });
 
   it('picks orders from the content file', () => {
-    expect(pickOrder(0)).toEqual({ chai: 1, roti: 0, dal: 0 });
+    expect(pickOrder(0)).toEqual({ chai: 1, roti: 0, dal: 0, paratha: 0, lassi: 0 });
     expect(pickOrder(0.999).roti).toBe(4);
   });
 

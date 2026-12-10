@@ -1,0 +1,150 @@
+{
+  "id": "chapter2",
+  "title": "Chapter 2 · Word of mouth",
+  "intro": [
+    "Beta! Ballu Paaji's convoy was all over the CB radio last night. Truckers from Ambala to Jalandhar are talking about you.",
+    "Now we win back the families. They drive past to the plaza because they think dhabas are dirty. Show them they are wrong.",
+    "Families want aloo parathas. Stuff a dough ball with aloo, roll it on the belan board, cook it on the tawa. Flip when it goes golden, then ghee. And white makkhan on top, always.",
+    "And lassi in the matka. Dahi, sugar, churn. Thick enough to stand a spoon in.",
+    "One more thing. The cylinder, the atta, the milk, none of it is free. Order supplies on your phone. Press P. Raju brings milk every morning at seven."
+  ],
+  "unlocks": {
+    "dishes": [
+      "paratha",
+      "lassi"
+    ],
+    "customers": [
+      "family",
+      "student"
+    ],
+    "staff": true
+  },
+  "missions": [
+    {
+      "id": "stock_up",
+      "title": "Order supplies on the phone (P)",
+      "goal": {
+        "signal": "ordered",
+        "count": 1
+      },
+      "reward": 0,
+      "done": [
+        "Good. A dhaba that runs out of atta is just a shed with charpais.",
+        "Now the paratha. Dough ball, aloo, belan, tawa. Flip it when it is golden, then ghee."
+      ]
+    },
+    {
+      "id": "first_paratha",
+      "title": "Cook an aloo paratha on the tawa",
+      "goal": {
+        "signal": "paratha_cooked",
+        "count": 1
+      },
+      "reward": 100,
+      "done": [
+        "Smell that! Your Dadi made forty of these every morning before the sun came up.",
+        "Now churn a lassi. Dahi into the matka, a fistful of sugar, and churn like you mean it."
+      ]
+    },
+    {
+      "id": "first_lassi",
+      "title": "Churn a batch of lassi in the matka",
+      "goal": {
+        "signal": "churned",
+        "count": 1
+      },
+      "reward": 100,
+      "done": [
+        "Thick and frothy? Good. A spoon of malai on top and the children will fight over it.",
+        "Families are coming now that the rating is climbing. Serve one well."
+      ]
+    },
+    {
+      "id": "first_family",
+      "title": "Serve a family",
+      "goal": {
+        "signal": "family_served",
+        "count": 1
+      },
+      "reward": 150,
+      "done": [
+        "The first family car in years! Your Dadi would have cried.",
+        "But listen. Families look at the table before the food. Keep the charpais clean. Wash those dishes."
+      ]
+    },
+    {
+      "id": "wash_20",
+      "title": "Wash 20 dishes",
+      "goal": {
+        "signal": "washed",
+        "count": 20
+      },
+      "reward": 100,
+      "done": [
+        "Twenty dishes! Your hands must be raisins.",
+        "Pammi Aunty's nephew Chotu is looking for work. Clever boy, a bit of a chatterbox. Hire him from your phone. He will clear and wash for ₹150 a day."
+      ]
+    },
+    {
+      "id": "hire_chotu",
+      "title": "Hire Chotu from the phone (P · Staff)",
+      "goal": {
+        "signal": "hired",
+        "count": 1
+      },
+      "reward": 0,
+      "done": [
+        "Chotu! Do not let him near the cash box. Joking. Mostly.",
+        "Now the parathas must be perfect. Golden both sides, ghee, makkhan on top. Five of them."
+      ]
+    },
+    {
+      "id": "perfect_parathas",
+      "title": "Serve 5 perfect parathas (golden, ghee, makkhan)",
+      "goal": {
+        "signal": "perfect_paratha",
+        "count": 5
+      },
+      "reward": 200,
+      "done": [
+        "Perfect! Now people need to read about it. Get the rating to three and a half stars."
+      ]
+    },
+    {
+      "id": "three_half",
+      "title": "Reach a 3.5-star rating",
+      "goal": {
+        "signal": "rating",
+        "atLeast": 3.5
+      },
+      "reward": 300,
+      "done": [
+        "Three and a half stars! Beta, sit down. I have news.",
+        "A food vlogger, Tasty Tanu, two million followers, is driving up NH-44 today. Her driver told Pammi Aunty she will stop here.",
+        "She will order parathas, lassi and chai. If she likes it, the whole country will know. If she does not... let us not think about that."
+      ],
+      "scene": "vlogger"
+    },
+    {
+      "id": "tasty_tanu",
+      "title": "Impress Tasty Tanu",
+      "goal": {
+        "signal": "vip_done",
+        "count": 1
+      },
+      "reward": 500,
+      "goodAtLeast": 4,
+      "rating": 0.4,
+      "done": [
+        "Beta, turn on your phone. TWO MILLION views! 'Hidden gem on NH-44'! The plaza manager must be eating his own menu.",
+        "Chapter two is done. The whole highway knows Sher-e-Punjab Dhaba again. I am coming to visit next week. Keep a paratha warm for me."
+      ],
+      "doneBad": [
+        "Hmm. I saw the video. 'Not worth the drive.' Ouch.",
+        "Never mind, beta. One bad review is one bad day. Truckers do not watch vlogs. Keep cooking, and the rating will come back.",
+        "Chapter two is done. We are still standing, and that is how Bauji built this place."
+      ],
+      "scene": "viral"
+    }
+  ]
+}

@@ -1,20 +1,77 @@
 {
-  "trucker": {
-    "name": "Trucker",
-    "patienceSec": 100,
-    "orders": [
-      { "weight": 4, "order": { "chai": 1, "roti": 0, "dal": 0 } },
-      { "weight": 3, "order": { "chai": 0, "roti": 2, "dal": 1 } },
-      { "weight": 2, "order": { "chai": 1, "roti": 3, "dal": 1 } },
-      { "weight": 1, "order": { "chai": 0, "roti": 4, "dal": 1 } }
-    ],
-    "arrivalsPerGameHour": [
-      { "from": 5, "to": 9, "rate": 2.5 },
-      { "from": 9, "to": 12, "rate": 1.2 },
-      { "from": 12, "to": 15, "rate": 2.5 },
-      { "from": 15, "to": 19, "rate": 1.2 },
-      { "from": 19, "to": 23, "rate": 3 },
-      { "from": 23, "to": 26, "rate": 1.5 }
-    ]
+  "arrivalsPerGameHour": [
+    { "from": 5, "to": 9, "rate": 2.5 },
+    { "from": 9, "to": 12, "rate": 1.2 },
+    { "from": 12, "to": 15, "rate": 2.5 },
+    { "from": 15, "to": 19, "rate": 1.2 },
+    { "from": 19, "to": 23, "rate": 3 },
+    { "from": 23, "to": 26, "rate": 1.5 }
+  ],
+  "types": {
+    "trucker": {
+      "name": "Trucker",
+      "vehicle": "truck",
+      "party": 1,
+      "patienceSec": 100,
+      "tipRate": 0.1,
+      "minRating": 0,
+      "weightByHour": [
+        { "from": 5, "to": 26, "weight": 6 },
+        { "from": 19, "to": 26, "weight": 4 }
+      ],
+      "orders": [
+        { "weight": 4, "order": { "chai": 1 } },
+        { "weight": 3, "order": { "roti": 2, "dal": 1 } },
+        { "weight": 2, "order": { "chai": 1, "roti": 3, "dal": 1 } },
+        { "weight": 1, "order": { "roti": 4, "dal": 1 } },
+        { "weight": 3, "order": { "paratha": 2, "chai": 1 } },
+        { "weight": 1, "order": { "paratha": 1, "roti": 2, "dal": 1 } }
+      ]
+    },
+    "family": {
+      "name": "Family",
+      "vehicle": "car",
+      "party": 3,
+      "patienceSec": 75,
+      "tipRate": 0.15,
+      "minRating": 2.5,
+      "weightByHour": [
+        { "from": 8, "to": 15, "weight": 3 },
+        { "from": 18, "to": 22, "weight": 4 }
+      ],
+      "orders": [
+        { "weight": 3, "order": { "paratha": 3, "lassi": 2 } },
+        { "weight": 3, "order": { "roti": 4, "dal": 2, "lassi": 1 } },
+        { "weight": 2, "order": { "paratha": 2, "roti": 2, "dal": 1, "chai": 2 } },
+        { "weight": 1, "order": { "roti": 5, "dal": 2, "chai": 2 } }
+      ]
+    },
+    "student": {
+      "name": "Students",
+      "vehicle": "bike",
+      "party": 2,
+      "patienceSec": 90,
+      "tipRate": 0,
+      "minRating": 0,
+      "weightByHour": [
+        { "from": 6, "to": 10, "weight": 3 },
+        { "from": 16, "to": 21, "weight": 3 }
+      ],
+      "orders": [
+        { "weight": 4, "order": { "chai": 2 } },
+        { "weight": 3, "order": { "lassi": 2 } },
+        { "weight": 2, "order": { "paratha": 2, "chai": 2 } }
+      ]
+    },
+    "vip": {
+      "name": "Guest",
+      "vehicle": "car",
+      "party": 1,
+      "patienceSec": 140,
+      "tipRate": 0.3,
+      "minRating": 99,
+      "weightByHour": [],
+      "orders": [{ "weight": 1, "order": { "paratha": 2, "lassi": 1, "chai": 1 } }]
+    }
   }
 }
