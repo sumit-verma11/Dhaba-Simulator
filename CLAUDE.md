@@ -7,7 +7,7 @@ The full design lives in the "Dhaba Simulator — Game Design & Architecture Doc
 - TypeScript, Vite, React 19, React Three Fiber, drei, Rapier physics, Zustand.
 - Tests: Vitest (`npm test`). Visual check: `npm run build && npm run screenshot`
   (set `CHROME_PATH=/usr/bin/google-chrome` in Claude cloud sessions; screenshots land in `screenshots/`, git-ignored).
-- End-to-end: `npm run e2e` serves a trucker a full meal (chai, roti, dal); `npm run e2e:scenes` plays the cinematic scenes, trucks parking and departing. Both run in CI.
+- End-to-end: `npm run e2e` serves a trucker a full meal (chai, roti, dal); `npm run e2e:scenes` plays the cinematic scenes, trucks parking and departing; `npm run e2e:chapter2` orders supplies, serves a family parathas and lassi, hires Chotu and plays Tasty Tanu's arrival. All run in CI.
 - Models: `npm run models` rebuilds every prop from `blender/scripts/props.py` (needs `pip install bpy`).
 - Textures: run the "Fetch Poly Haven assets" workflow (slot=keyword), `git pull`, then `npm run textures`.
 - Deploy: GitHub Actions → Cloudflare Pages on every push to `main`.
@@ -24,7 +24,13 @@ The full design lives in the "Dhaba Simulator — Game Design & Architecture Doc
 ## Game flow
 - `src/game/signals.ts` derives named signals from state changes; missions (`content/chapter1.json`) and sounds both listen to them.
 - Dishes: 6 thalis and 8 glasses (`content/ingredients.json`). Customers leave them dirty on the charpai, which blocks that seat until cleared; scrub them at the tub. Ingredient costs are in the same file and show as spending in the day report.
-- Saves: localStorage, at the start of each day and after every mission (`src/game/save.ts`).
+- Saves: localStorage (version 2: cash, missions, pantry, rating, Chotu, settings), at the start of each day and after every mission (`src/game/save.ts`).
+- Chapters: `content/chapter1.json`, `content/chapter2.json`. Each lists what it `unlocks` (dishes, customer kinds, staff). A finished chapter queues the next, which opens with Bauji's call the next morning.
+- Pantry (`src/game/pantry.ts`, `content/supplies.json`): milk, atta, dal, aloo, dahi and gas are stock. Ordered on the phone (P): next morning at 6 AM, or express in 2 hours at 1.5×. Raju brings milk at 7 AM. Milk and dahi lose half overnight.
+- Reputation (`src/game/reputation.ts`, `content/reviews.json`): every departing customer leaves a 1–5 star review; the rating moves 6% toward it (30% for a VIP) and scales arrivals. Hygiene drops while dirty dishes sit out (flies after 25 s).
+- Customers (`content/customers.json`): trucker (truck), family of 3 (car, needs 2.5★), students (bike), vip (scene only). Orders only use dishes on the menu.
+- Paratha (`src/game/paratha.ts`): dough → aloo → belan (rhythm) → tawa → flip → ghee → thali → makkhan. Lassi (`src/game/lassi.ts`): matka ← dahi, sugar → churn (rhythm) → glass → malai. Rhythm minigames share `kitchen.clap` with a `kind`.
+- Chotu (`src/game/staff.ts`, `content/staff.json`): clears dirty charpais and scrubs dishes once hired; ₹1,000 advance, ₹150 a day.
 - Every customer arrives in a truck: drives in (12 s), parks in one of 6 bays, the driver walks to a charpai; after they leave the truck reverses out. Routes in `src/scene/layout.ts`.
 - Cinematic scenes are data (`content/scenes.json`): camera shots with captions and customers spawned on cue. `"player"` as a shot target hands the camera back. A mission's `scene` field plays one when it completes.
 - Model export: `gltf-transform optimize` must keep `--palette false --prune-attributes false --join false --flatten false` or recolourable materials and painted-art UVs are lost; materials that must stay separate need distinct properties. The trucker is a jointed rig (hips, thigh/shin, torso, upper_arm/forearm, head) animated in code; `--flatten false` keeps its hierarchy.
@@ -44,4 +50,5 @@ The full design lives in the "Dhaba Simulator — Game Design & Architecture Doc
 ## URL helpers (dev/testing)
 - `?hour=18.5` starts the clock at 6:30 PM.
 - `?shot` skips the start screen and saves, and exposes `window.__game` (store) and `window.__sound` (for screenshots and e2e).
-- `?spawn=kitchen|tandoor|seating|sink` picks the starting viewpoint.
+- `?spawn=kitchen|tandoor|seating|sink|paratha|lassi|chotu|parking` picks the starting viewpoint.
+- `?chapter=2` starts in Chapter 2 (paratha, lassi, families and students unlocked).

@@ -195,6 +195,22 @@ class SoundEngine {
         this.noiseHit('sfx', { freq: 1400, q: 1.5, dur: 0.35, peak: 0.35, attack: 0.02 });
         this.tone('sfx', { at: 0.2, freq: 2637, dur: 0.2, peak: 0.06 });
         return;
+      case 'churn': // wooden madhani swishing through dahi
+        this.noiseHit('sfx', { type: 'lowpass', freq: 700, q: 2, dur: 0.28, peak: 0.4, attack: 0.04 });
+        this.noiseHit('sfx', { at: 0.16, type: 'lowpass', freq: 500, q: 2, dur: 0.2, peak: 0.25, attack: 0.03 });
+        return;
+      case 'roll': // belan rolling over dough on the wooden board
+        this.noiseHit('sfx', { type: 'bandpass', freq: 350, q: 1.2, dur: 0.3, peak: 0.35, attack: 0.05 });
+        this.tone('sfx', { freq: 110, to: 90, dur: 0.25, peak: 0.08, type: 'triangle' });
+        return;
+      case 'notify': // phone: order placed, delivery arrived
+        this.tone('sfx', { freq: 1318, dur: 0.12, peak: 0.18, type: 'triangle' });
+        this.tone('sfx', { at: 0.12, freq: 1760, dur: 0.2, peak: 0.18, type: 'triangle' });
+        return;
+      case 'scooter': { // Raju's motorbike putt-putt
+        for (let i = 0; i < 10; i++) this.tone('sfx', { at: i * 0.09, freq: 70 + Math.random() * 10, dur: 0.07, peak: 0.12, type: 'sawtooth' });
+        return;
+      }
       case 'whoosh': {
         const { f, t } = this.noiseHit('ambience', { type: 'lowpass', freq: 300, dur: 2.2, peak: 0.5, attack: 1.0 });
         f.frequency.linearRampToValueAtTime(1200, t + 1.0);
@@ -389,6 +405,10 @@ export type SoundName =
   | 'whoosh'
   | 'brake'
   | 'engine'
-  | 'splash';
+  | 'splash'
+  | 'churn'
+  | 'roll'
+  | 'notify'
+  | 'scooter';
 
 export const sound = new SoundEngine();

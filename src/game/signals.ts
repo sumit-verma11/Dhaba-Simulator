@@ -10,6 +10,8 @@ export type Signal =
   | 'flame_off'
   | 'poured'
   | 'clap_good'
+  | 'stroke_roll'
+  | 'stroke_churn'
   | 'clap_miss'
   | 'slap'
   | 'perfect_roti'
@@ -72,11 +74,13 @@ export function signalsFor(before: KitchenState, after: KitchenState, target: Ta
 
   // rhythm minigames: clapping roti, rolling paratha, churning lassi
   if (before.clap && after.clap && after.clap.scores.length > before.clap.scores.length) {
-    out.push(after.clap.scores[after.clap.scores.length - 1] >= 0.4 ? 'clap_good' : 'clap_miss');
+    const good = after.clap.scores[after.clap.scores.length - 1] >= 0.4;
+    const kind = after.clap.kind ?? 'roti';
+    out.push(!good ? 'clap_miss' : kind === 'paratha' ? 'stroke_roll' : kind === 'lassi' ? 'stroke_churn' : 'clap_good');
     return out;
   }
   if (before.clap && !after.clap && (before.clap.kind ?? 'roti') !== 'roti') {
-    out.push(before.clap.kind === 'lassi' ? 'clap_good' : 'slap');
+    out.push(before.clap.kind === 'lassi' ? 'stroke_churn' : 'stroke_roll');
     return out;
   }
   if (before.clap && !after.clap) {

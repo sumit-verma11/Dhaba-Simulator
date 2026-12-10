@@ -5,6 +5,10 @@ import { SEATS } from './layout';
 import { RotiDalStation } from './RotiDalStation';
 import { DirtyDishes, WashingTub } from './Dishwashing';
 import { Signboard, StreetLamp } from './Signage';
+import { ParathaStation } from './ParathaStation';
+import { LassiStation } from './LassiStation';
+import { Chotu } from './Chotu';
+import { RajuVisit } from './Raju';
 import { useGame } from '../game/store';
 import { Interactable } from './Interaction';
 import { usePbr } from './materials';
@@ -136,6 +140,10 @@ export function Dhaba() {
       <DirtyDishes />
       <StreetLamp position={[-11, 0, -24.5]} />
       <RotiDalStation />
+      <ParathaStation />
+      <LassiStation />
+      <Chotu />
+      <RajuVisit />
 
       {/* corrugated tin roof on posts, sloping toward the highway */}
       {[-7.6, -2.5, 2.5, 7.6].map((x) => (

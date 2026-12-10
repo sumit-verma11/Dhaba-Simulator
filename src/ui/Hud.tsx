@@ -7,6 +7,8 @@ import { chapterOf, currentMission, progressLabel } from '../game/missions';
 import { SCENES, frameAt } from '../game/cinematics';
 import { sound } from '../audio/engine';
 import { lockPointer } from '../scene/Player';
+import { PhoneApp, usePhoneKey } from './PhoneApp';
+import { hygieneLabel, starString } from '../game/reputation';
 
 /** Starts audio (needs a user gesture) and locks the mouse to the game. */
 function play() {
@@ -48,7 +50,7 @@ function ClapBar() {
   if (!clap) return null;
   return (
     <div className="clap">
-      <div className="clap-title">Clap the roti flat</div>
+      <div className="clap-title">{{ roti: 'Clap the roti flat', paratha: 'Roll the paratha out', lassi: 'Churn the lassi' }[clap.kind ?? 'roti']}</div>
       <div className="clap-bar">
         <div className="clap-zone" />
         <div className="clap-marker" ref={marker} />
@@ -64,6 +66,7 @@ function ClapBar() {
 
 function RecipeCard() {
   const [open, setOpen] = useState(true);
+  const menu = useGame((s) => s.kitchen.rules.menu);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.code === 'KeyR' && setOpen((o) => !o);
     window.addEventListener('keydown', onKey);
@@ -86,12 +89,28 @@ function RecipeCard() {
         <li>Take a thali, pull rotis when golden (not black!)</li>
         <li>Tadka on the dal, then a katori on the thali</li>
       </ol>
+      {menu.includes('paratha') && (
+        <>
+          <b>Aloo paratha</b>
+          <ol>
+            <li>Dough ball, then the aloo bowl (west counter)</li>
+            <li>Belan board: roll in rhythm, then onto the tawa</li>
+            <li>Golden below? Click the tawa to flip. Then ghee</li>
+            <li>Thali on the tawa to lift it, then makkhan</li>
+          </ol>
+          <b>Lassi</b>
+          <ol>
+            <li>Matka: dahi, then cheeni, then click to churn</li>
+            <li>Glass into the matka, malai on top</li>
+          </ol>
+        </>
+      )}
       <b>After they eat</b>
       <ol>
         <li>Clear the dirty dishes from the charpai</li>
         <li>Scrub them in the tub by the east wall</li>
       </ol>
-      <p>R to hide</p>
+      <p>R to hide · P phone</p>
     </div>
   );
 }
@@ -101,6 +120,9 @@ function DayReport() {
   const startNextDay = useGame((s) => s.startNextDay);
   if (!report) return null;
   const { stats } = report;
+  const profit = stats.earned - stats.spent - stats.wages;
+  const best = [...report.reviews].sort((a, b) => b.stars - a.stars)[0];
+  const worst = [...report.reviews].sort((a, b) => a.stars - b.stars)[0];
   return (
     <div className="overlay">
       <h1>Day {report.day} done</h1>
@@ -110,12 +132,18 @@ function DayReport() {
           <tr><td>Left angry</td><td>{stats.angry}</td></tr>
           <tr><td>Earned today</td><td>₹{stats.earned.toLocaleString('en-IN')}</td></tr>
           <tr><td>Of which tips</td><td>₹{stats.tips.toLocaleString('en-IN')}</td></tr>
-          <tr><td>Spent on ingredients</td><td>−₹{stats.spent.toLocaleString('en-IN')}</td></tr>
-          <tr className="profit"><td>Profit today</td><td>{stats.earned - stats.spent < 0 ? '−' : ''}₹{Math.abs(stats.earned - stats.spent).toLocaleString('en-IN')}</td></tr>
+          <tr><td>Spent on supplies</td><td>−₹{stats.spent.toLocaleString('en-IN')}</td></tr>
+          {stats.wages > 0 && <tr><td>Chotu (advance and wage)</td><td>−₹{stats.wages.toLocaleString('en-IN')}</td></tr>}
+          <tr className="profit"><td>Profit today</td><td>{profit < 0 ? '−' : ''}₹{Math.abs(profit).toLocaleString('en-IN')}</td></tr>
+          {stats.spoiled > 0 && <tr className="muted"><td>Milk and dahi gone sour overnight</td><td>₹{stats.spoiled.toLocaleString('en-IN')} worth</td></tr>}
+          <tr><td>Rating</td><td>{starString(report.ratingTo)} {report.ratingFrom.toFixed(1)} → {report.ratingTo.toFixed(1)}</td></tr>
+          <tr><td>Hygiene at closing</td><td>{hygieneLabel(report.hygiene)}</td></tr>
           <tr><td>Cash in the galla</td><td>₹{report.cash.toLocaleString('en-IN')}</td></tr>
         </tbody>
       </table>
-      <p>{stats.angry === 0 ? 'Bauji would be proud.' : 'Faster tomorrow. Truckers do not wait.'}</p>
+      {best && <p className="quote">★{best.stars} “{best.text}”</p>}
+      {worst && worst !== best && worst.stars <= 2 && <p className="quote bad">★{worst.stars} “{worst.text}”</p>}
+      <p>{stats.angry === 0 ? 'Bauji would be proud.' : 'Faster tomorrow. Nobody likes to wait.'}</p>
       <button
         type="button"
         onClick={() => {
@@ -224,7 +252,7 @@ function StartScreen() {
           New game
         </button>
       </div>
-      <p className="hint">WASD move · Shift run · Mouse look · Click or E to use · R recipes · M music · Esc pause</p>
+      <p className="hint">WASD move · Shift run · Mouse look · Click or E to use · R recipes · P phone · M music · Esc pause</p>
     </div>
   );
 }
@@ -240,6 +268,10 @@ export function Hud() {
   const report = useGame((s) => s.report);
   const started = useGame((s) => s.started);
   const cinematic = useGame((s) => s.cinematic);
+  const phoneOpen = useGame((s) => s.phoneOpen);
+  const rating = useGame((s) => s.kitchen.rep.rating);
+  const hygiene = useGame((s) => Math.round(s.kitchen.rep.hygiene / 5) * 5);
+  usePhoneKey();
 
   return (
     <>
@@ -248,6 +280,8 @@ export function Hud() {
         <span>{formatClock(minutes)}</span>
         <span>₹{cash.toLocaleString('en-IN')}</span>
         <span>Served {stats.served}</span>
+        <span className="stars" title="Rating">{starString(rating)} {rating.toFixed(1)}</span>
+        <span className={hygiene < 50 ? 'angry' : ''} title="Hygiene">🧽 {hygieneLabel(hygiene)}</span>
         {stats.angry > 0 && <span className="angry">Angry {stats.angry}</span>}
       </div>}
 
@@ -255,6 +289,8 @@ export function Hud() {
         <StartScreen />
       ) : report ? (
         <DayReport />
+      ) : phoneOpen ? (
+        <PhoneApp />
       ) : cinematic ? (
         <>
           <Cinematic />

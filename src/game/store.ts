@@ -195,10 +195,10 @@ export const useGame = create<GameState>((set, get) => {
       if (isDayOver(minutes)) {
         // close up: pay Chotu, and milk and dahi go sour overnight
         let k = s.kitchen;
-        const wages = k.chotu.hired ? CHOTU.wage : 0;
-        if (wages) k = { ...k, cash: k.cash - wages };
+        const wage = k.chotu.hired ? CHOTU.wage : 0;
+        if (wage) k = { ...k, cash: k.cash - wage };
         const night = overnight(k.pantry);
-        const stats = { ...k.diner.stats, wages, spoiled: night.lostValue };
+        const stats = { ...k.diner.stats, wages: k.diner.stats.wages + wage, spoiled: night.lostValue };
         k = { ...k, pantry: night.pantry, diner: { ...k.diner, stats } };
         const reviews = k.rep.reviews.filter((r) => r.day === s.day);
         set({
@@ -350,7 +350,12 @@ export const useGame = create<GameState>((set, get) => {
       if (k.chotu.hired) return;
       if (!unlocked(s.missions).staff) return get().say('Bauji says: first learn the work yourself');
       if (k.cash < CHOTU.hireCost) return get().say(`Chotu wants ₹${CHOTU.hireCost} advance`);
-      set({ kitchen: spend({ ...k, chotu: newChotu(true) }, CHOTU.hireCost), cue: { id: ++cueId, signals: ['hired'], ui: [] } });
+      // the advance is a staff cost, not supplies
+      const stats = { ...k.diner.stats, wages: k.diner.stats.wages + CHOTU.hireCost };
+      set({
+        kitchen: { ...k, cash: k.cash - CHOTU.hireCost, chotu: newChotu(true), diner: { ...k.diner, stats } },
+        cue: { id: ++cueId, signals: ['hired'], ui: [] },
+      });
       get().say(`Chotu hired! ₹${CHOTU.hireCost} advance, ₹${CHOTU.wage} a day`);
       progress([{ signal: 'hired' }]);
       save();

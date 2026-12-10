@@ -19,8 +19,10 @@ export const SEATS: SeatSpot[] = [
 export const BAY_Z = -17;
 export const BAYS: number[] = [-21, -14, -7, 7, 14, 21];
 
-/** Where the driver climbs down: the right-hand (driver's) side of the cab, which is -x for a truck facing +z. */
-export function doorSpot(bay: number): [number, number] {
+/** Where the driver climbs down: the right-hand (driver's) side of the cab, which is -x for a vehicle facing +z. */
+export function doorSpot(bay: number, vehicle: 'truck' | 'car' | 'bike' = 'truck'): [number, number] {
+  if (vehicle === 'car') return [BAYS[bay] - 1.3, BAY_Z + 0.3];
+  if (vehicle === 'bike') return [BAYS[bay] - 0.7, BAY_Z];
   return [BAYS[bay] - 1.6, BAY_Z - 2.6];
 }
 

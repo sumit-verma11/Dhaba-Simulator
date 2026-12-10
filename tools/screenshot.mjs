@@ -15,7 +15,11 @@ const SHOTS = [
   { name: 'kitchen-night', hour: 20.5, spawn: 'kitchen' },
   { name: 'tandoor', hour: 11, spawn: 'tandoor' },
   { name: 'sink', hour: 11, spawn: 'sink' },
-  { name: 'lamp-night', hour: 22, spawn: 'seating' },
+  { name: 'lamp-night', hour: 22, spawn: 'parking' },
+  { name: 'paratha-counter', hour: 11, spawn: 'paratha', chapter: 2 },
+  { name: 'paratha-covered', hour: 11, spawn: 'paratha' },
+  { name: 'lassi-matka', hour: 11, spawn: 'lassi', chapter: 2 },
+  { name: 'raju', hour: 7.05, spawn: 'chotu' },
 ];
 
 mkdirSync(OUT, { recursive: true });
@@ -39,7 +43,7 @@ try {
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   for (const shot of SHOTS) {
-    await page.goto(`http://localhost:${PORT}/?shot&hour=${shot.hour}${shot.spawn ? `&spawn=${shot.spawn}` : ''}`);
+    await page.goto(`http://localhost:${PORT}/?shot&hour=${shot.hour}${shot.spawn ? `&spawn=${shot.spawn}` : ''}${shot.chapter ? `&chapter=${shot.chapter}` : ''}`);
     await page.waitForTimeout(6000);
     await page.screenshot({ path: `${OUT}/${shot.name}.png` });
     console.log(`saved ${OUT}/${shot.name}.png`);

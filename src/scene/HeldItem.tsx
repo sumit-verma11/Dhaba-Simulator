@@ -23,6 +23,42 @@ function Contents({ held }: { held: Held }) {
           </mesh>
         </group>
       );
+    case 'lassi':
+      return (
+        <group scale={1.6}>
+          <Model name="chai_glass" />
+          <mesh position={[0, 0.072, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <circleGeometry args={[0.03, 12]} />
+            <meshStandardMaterial color="#fffdf5" roughness={0.6} />
+          </mesh>
+          {held.malai && (
+            <mesh position={[0, 0.08, 0]} scale={[1, 0.45, 1]}>
+              <sphereGeometry args={[0.022, 10, 8]} />
+              <meshStandardMaterial color="#fff1c4" roughness={0.7} />
+            </mesh>
+          )}
+        </group>
+      );
+    case 'stuffed':
+      return (
+        <group>
+          <mesh scale={[1, 0.8, 1]}>
+            <sphereGeometry args={[0.06, 14, 10]} />
+            <meshStandardMaterial color="#e9d3a6" roughness={0.9} />
+          </mesh>
+          <mesh position={[0, 0.045, 0]} scale={[1, 0.4, 1]}>
+            <sphereGeometry args={[0.025, 10, 8]} />
+            <meshStandardMaterial color="#d9a531" roughness={0.95} />
+          </mesh>
+        </group>
+      );
+    case 'rolled':
+      return (
+        <mesh rotation={[-Math.PI / 2 + 0.4, 0, 0]}>
+          <circleGeometry args={[0.1, held.roll >= 0.85 ? 24 : 9]} />
+          <meshStandardMaterial color="#ead2a0" roughness={0.9} side={2} />
+        </mesh>
+      );
     case 'dough':
       return (
         <mesh scale={[1, 0.8, 1]}>
@@ -48,6 +84,20 @@ function Contents({ held }: { held: Held }) {
               <circleGeometry args={[0.075, 16]} />
               <meshStandardMaterial color="#c98f45" roughness={0.9} side={2} />
             </mesh>
+          ))}
+          {(held.paratha ?? []).slice(0, 3).map((q, i) => (
+            <group key={`p${i}`} position={[0.02, 0.02 + i * 0.01, 0.0]}>
+              <mesh rotation={[-Math.PI / 2, 0, i * 0.7]}>
+                <circleGeometry args={[0.09, 18]} />
+                <meshStandardMaterial color={q >= 85 ? '#c98a3c' : q >= 60 ? '#d9a95e' : '#6b4424'} roughness={0.45} side={2} />
+              </mesh>
+              {held.butter && i === Math.min(2, (held.paratha?.length ?? 1) - 1) && (
+                <mesh position={[0.01, 0.012, 0.01]} scale={[1, 0.55, 1]}>
+                  <sphereGeometry args={[0.025, 10, 8]} />
+                  <meshStandardMaterial color="#fbf6e6" roughness={0.5} />
+                </mesh>
+              )}
+            </group>
           ))}
           {held.dal !== null && (
             <mesh position={[0.08, 0.04, -0.03]} rotation={[-Math.PI / 2, 0, 0]}>

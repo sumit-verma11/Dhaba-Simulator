@@ -98,7 +98,12 @@ try {
   const k = await game(() => window.__game.getState().kitchen);
   console.log(`cash ₹${k.cash}, served ${k.diner.stats.served}, earned ₹${k.diner.stats.earned}`);
   check(k.diner.stats.earned >= 56, 'paid at least full price (₹56)');
-  check(k.diner.stats.spent === 14 + 4 + 5, `ingredients charged: chai ₹14, 2 dough ₹4, tadka ₹5 (spent ₹${k.diner.stats.spent})`);
+  // spices for the chai (patti 3, adrak 2, cheeni 1) and the tadka (5); milk and atta come from the pantry;
+  // Raju Doodhwala's morning milk (8 L at ₹50) is paid on delivery, as the day starts after 7 AM
+  check(k.diner.stats.spent === 6 + 5 + 400, `spending: spices ₹11 + Raju's milk ₹400 (spent ₹${k.diner.stats.spent})`);
+  check(k.pantry.stock.milk === 12 - 1 + 8, `milk stock: 12 L − 1 L for the chai + 8 L from Raju (${k.pantry.stock.milk} L)`);
+  check(Math.abs(k.pantry.stock.atta - 19.8) < 1e-6, `two dough balls took 200 g of atta (${k.pantry.stock.atta} kg)`);
+  check(k.rep.reviews.length === 1 && k.rep.reviews[0].stars >= 4, `the trucker left a review (${k.rep.reviews[0]?.stars}★ "${k.rep.reviews[0]?.text}")`);
   check(k.cash === 2000 + k.diner.stats.earned - k.diner.stats.spent + 100, 'cash = start + earnings − spending + ₹100 reward');
 
   // dirty dishes: left on the charpai, cleared, scrubbed
@@ -121,7 +126,7 @@ try {
     s.start();
     await s.ctx?.resume();
     const names = ['splash', 'pickup', 'clink', 'plop', 'ignite', 'click', 'pour', 'clap', 'miss', 'slap', 'scrape', 'sizzle',
-      'ladle', 'coins', 'success', 'bubble', 'spill', 'horn', 'grumble', 'ring', 'whoosh', 'brake', 'engine'];
+      'ladle', 'coins', 'success', 'bubble', 'spill', 'horn', 'grumble', 'ring', 'whoosh', 'brake', 'engine', 'churn', 'roll', 'notify', 'scooter'];
     names.forEach((n) => s.play(n));
     s.toggleMusic();
     s.setDaylight(0.2);
