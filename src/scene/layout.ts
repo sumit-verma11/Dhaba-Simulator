@@ -17,7 +17,7 @@ export const SEATS: SeatSpot[] = [
 
 // Parking bays (matches BAY_COUNT in game/customers.ts). Trucks park nose-in, facing the dhaba (+z).
 export const BAY_Z = -17;
-export const BAYS: number[] = [-21, -14, -7, 7, 14, 21];
+export const BAYS: number[] = [-21, -14, -7, 7, 14, 21, -28, 28];
 
 /** Where the driver climbs down: the right-hand (driver's) side of the cab, which is -x for a vehicle facing +z. */
 export function doorSpot(bay: number, vehicle: 'truck' | 'car' | 'bike' = 'truck'): [number, number] {
@@ -65,3 +65,13 @@ export function departureRoute(bay: number): THREE.CatmullRomCurve3 {
     v(x + 120, LANE_IN_Z),
   ]);
 }
+
+/** Where waiting parties stand, just in front of the dhaba, when every charpai is taken. */
+export const QUEUE_SPOTS: [number, number][] = [
+  [0, -7.3],
+  [2.3, -7.6],
+  [-2.3, -7.6],
+  [4.6, -7.9],
+  [-4.6, -7.9],
+];
+export const queueSpot = (slot: number | undefined): [number, number] => QUEUE_SPOTS[slot ?? 0] ?? QUEUE_SPOTS[0];

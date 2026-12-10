@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { WALK_SEC, seatCustomer } from '../src/game/customers';
+import { WALK_SEC, fullOrder, seatCustomer } from '../src/game/customers';
 import {
   CHAI_WARM_SEC,
   SEAT_COUNT,
@@ -150,8 +150,8 @@ describe('kitchen interactions', () => {
     s = waitUntil(s, (x) => x.diner.customers.length === 0);
     expect(s.diner.dirty[0]).toEqual({ thalis: 1, glasses: 1 });
     // nobody can sit there until it is cleared
-    const blocked = seatCustomer({ ...s.diner, nextArrivalMin: 1e9 }, { chai: 1, roti: 0, dal: 0 }, 1);
-    expect(blocked).toBeNull();
+    const blocked = seatCustomer({ ...s.diner, nextArrivalMin: 1e9 }, fullOrder({ chai: 1 }), 1);
+    expect(blocked?.customer.seat).toBe(-1); // they have to stand and wait
     s = use(s, 'seat0');
     expect(s.held).toEqual({ kind: 'dirty', thalis: 1, glasses: 1 });
     s = use(s, 'sink');

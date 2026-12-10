@@ -39,7 +39,7 @@ export function Ground() {
         <planeGeometry args={[w, d]} />
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.005, (HIGHWAY_Z - 6) / 2]} receiveShadow material={lot}>
-        <planeGeometry args={[50, 16]} />
+        <planeGeometry args={[66, 16]} />
       </mesh>
 
       {/* painted parking bay lines */}

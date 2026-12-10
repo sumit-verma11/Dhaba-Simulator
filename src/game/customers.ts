@@ -7,7 +7,7 @@ export type Dish = 'chai' | 'roti' | 'dal' | 'paratha' | 'lassi';
 export type Order = Record<Dish, number>;
 export type CustomerKind = 'trucker' | 'family' | 'student' | 'vip';
 export type VehicleKind = 'truck' | 'car' | 'bike';
-export type CustomerPhase = 'driving' | 'arriving' | 'waiting' | 'eating' | 'leaving' | 'gone';
+export type CustomerPhase = 'driving' | 'arriving' | 'queued' | 'waiting' | 'eating' | 'leaving' | 'gone';
 export type Mood = 'happy' | 'ok' | 'angry';
 
 export type Customer = {
@@ -15,7 +15,9 @@ export type Customer = {
   kind: CustomerKind;
   party: number; // people at the table (a family of three shares one charpai)
   name?: string; // story characters, e.g. Ballu Paaji, Tasty Tanu
-  seat: number;
+  seat: number; // -1 while waiting for a charpai to free up
+  queueSlot?: number; // where they stand while waiting (0 = front)
+  walkFrom?: 'door' | 'queue'; // where the current walk starts (for the scene)
   bay: number; // parking bay of their vehicle
   order: Order;
   served: Order;
@@ -70,6 +72,8 @@ export type Diner = {
 
 export type DinerEvent =
   | { type: 'arrived'; customer: Customer }
+  | { type: 'queued'; customer: Customer }
+  | { type: 'seated_from_queue'; customer: Customer }
   | { type: 'parked'; truck: Truck }
   | { type: 'departed'; truck: Truck }
   | { type: 'paid'; customer: Customer; amount: number; tip: number }
@@ -78,8 +82,11 @@ export type DinerEvent =
 export const WALK_SEC = 7; // bay to charpai
 export const DRIVE_SEC = 12; // highway to parking bay
 export const DEPART_SEC = 12; // reverse out and drive away
-export const BAY_COUNT = 6;
+export const BAY_COUNT = 8; // 4 charpais plus up to 3 waiting parties, and one spare
 export const EAT_SEC = 18;
+export const QUEUE_MAX = 3; // parties that will stand and wait for a charpai
+export const QUEUE_PATIENCE_RATE = 0.6; // standing, they lose patience a little slower than seated
+export const QUEUE_WALK_SEC = 3; // from the queue spot to a freed charpai
 export const DISHES: Dish[] = ['chai', 'roti', 'dal', 'paratha', 'lassi'];
 export const PRICES: Record<Dish, number> = Object.fromEntries(
   DISHES.map((d) => [d, (dishesData as Record<Dish, { price: number }>)[d].price]),
@@ -216,8 +223,13 @@ export function seatCustomer(d: Diner, order: Order, seatCount: number, opts: Se
     ...d.customers.filter((c) => c.phase !== 'gone').map((c) => c.seat),
     ...Object.entries(d.dirty ?? {}).filter(([, v]) => v.thalis + v.glasses > 0).map(([k]) => Number(k)),
   ]);
-  const seat = Array.from({ length: seatCount }, (_, i) => i).find((i) => !taken.has(i));
-  if (seat === undefined) return null;
+  const free = Array.from({ length: seatCount }, (_, i) => i).find((i) => !taken.has(i));
+  const queued = d.customers.filter((c) => c.seat === -1 && c.phase !== 'leaving' && c.phase !== 'gone').length;
+  // no charpai free: up to QUEUE_MAX parties stand and wait for one
+  if (free === undefined && queued >= QUEUE_MAX) return null;
+  const seat = free ?? -1;
+  const usedSlots = new Set(d.customers.filter((c) => c.seat === -1).map((c) => c.queueSlot));
+  const queueSlot = seat === -1 ? [0, 1, 2, 3, 4].find((q) => !usedSlots.has(q)) : undefined;
   const usedBays = new Set(d.trucks.map((t) => t.bay));
   const freeBays = Array.from({ length: BAY_COUNT }, (_, i) => i).filter((i) => !usedBays.has(i));
   const bay = opts.bay !== undefined && freeBays.includes(opts.bay) ? opts.bay : freeBays[d.nextId % Math.max(1, freeBays.length)];
@@ -232,6 +244,8 @@ export function seatCustomer(d: Diner, order: Order, seatCount: number, opts: Se
     party: type.party,
     name: opts.name,
     seat,
+    ...(queueSlot !== undefined ? { queueSlot } : {}),
+    walkFrom: 'door',
     bay,
     order: full,
     served: emptyOrder(),
@@ -321,7 +335,23 @@ export function stepDiner(
         if (parkedNow.has(c.id)) return { ...next, phase: 'arriving' as const, phaseSec: 0 };
         return next;
       case 'arriving':
-        if (next.phaseSec >= WALK_SEC) return { ...next, phase: 'waiting' as const, phaseSec: 0 };
+        if (next.phaseSec >= WALK_SEC) {
+          if (c.seat === -1) {
+            const q = { ...next, phase: 'queued' as const, phaseSec: 0 };
+            events.push({ type: 'queued', customer: q });
+            return q;
+          }
+          return { ...next, phase: 'waiting' as const, phaseSec: 0 };
+        }
+        return next;
+      case 'queued':
+        next.patience = Math.max(0, c.patience - dt * QUEUE_PATIENCE_RATE);
+        if (next.patience === 0) {
+          stats = { ...stats, angry: stats.angry + 1 };
+          const gone = { ...next, phase: 'leaving' as const, phaseSec: 0, mood: 'angry' as const, walkFrom: 'queue' as const };
+          events.push({ type: 'angry', customer: gone });
+          return gone;
+        }
         return next;
       case 'waiting':
         next.patience = Math.max(0, c.patience - dt);
@@ -370,13 +400,27 @@ export function stepDiner(
   }
   diner = { ...diner, dirty, dirtySec };
 
+  // a charpai frees up: the longest-waiting party in the queue takes it
+  let seated = customers;
+  for (const c of [...customers].filter((x) => x.seat === -1 && (x.phase === 'queued' || x.phase === 'driving')).sort((a, b) => a.id - b.id)) {
+    const free = freeSeats({ ...diner, customers: seated }, seatCount);
+    if (!free.length) break;
+    const seat = free[0];
+    const moved: Customer =
+      c.phase === 'queued'
+        ? { ...c, seat, phase: 'arriving', phaseSec: WALK_SEC - QUEUE_WALK_SEC, walkFrom: 'queue' }
+        : { ...c, seat, queueSlot: undefined };
+    seated = seated.map((x) => (x.id === c.id ? moved : x));
+    if (c.phase === 'queued') events.push({ type: 'seated_from_queue', customer: moved });
+  }
+
   // drivers who have walked back to their vehicle: it pulls out
-  const goneIds = new Set(customers.filter((c) => c.phase === 'gone').map((c) => c.id));
+  const goneIds = new Set(seated.filter((c) => c.phase === 'gone').map((c) => c.id));
   const leavingTrucks = diner.trucks.map((t) =>
     goneIds.has(t.id) && t.phase === 'parked' ? { ...t, phase: 'departing' as const, t: 0 } : t,
   );
   return {
-    diner: { ...diner, customers: customers.filter((c) => c.phase !== 'gone'), trucks: leavingTrucks, stats },
+    diner: { ...diner, customers: seated.filter((c) => c.phase !== 'gone'), trucks: leavingTrucks, stats },
     events,
   };
 }
@@ -453,6 +497,15 @@ export function deliver(d: Diner, seat: number, items: Delivery): {
     message: complete ? 'Bas, perfect! They start eating' : `Still waiting for ${describeOrder(left)}`,
     leftover,
   };
+}
+
+/** Charpais nobody sits at and nobody is walking to, with no dirty dishes on them. */
+export function freeSeats(d: Diner, seatCount: number): number[] {
+  const taken = new Set([
+    ...d.customers.filter((c) => c.seat >= 0).map((c) => c.seat),
+    ...Object.entries(d.dirty ?? {}).filter(([, v]) => v.thalis + v.glasses > 0).map(([k]) => Number(k)),
+  ]);
+  return Array.from({ length: seatCount }, (_, i) => i).filter((i) => !taken.has(i));
 }
 
 /** Picks up every dirty dish on a charpai. */

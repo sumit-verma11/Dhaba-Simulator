@@ -3,9 +3,9 @@ import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import { useGame } from '../game/store';
-import { TYPES, WALK_SEC, describeOrder, remaining, type Customer } from '../game/customers';
+import { QUEUE_WALK_SEC, TYPES, WALK_SEC, describeOrder, remaining, type Customer } from '../game/customers';
 import { Interactable } from './Interaction';
-import { FLOOR_Y, SEATS, doorSpot, standSpot } from './layout';
+import { FLOOR_Y, SEATS, doorSpot, queueSpot, standSpot } from './layout';
 import { pose, sitY, usePerson, type Paint, type PersonModel } from './People';
 
 const BALLU: Paint = { head: '#ff6f00', top: '#f5f5f5' };
@@ -65,6 +65,19 @@ function Bubble({ c }: { c: Customer }) {
       </div>
     );
   }
+  if (c.phase === 'queued') {
+    const frac = c.patience / c.maxPatience;
+    const color = frac > 0.5 ? '#4caf50' : frac > 0.25 ? '#f4b400' : '#e53935';
+    return (
+      <div className={`bubble ${c.kind} queued`}>
+        {name}
+        <div>Waiting for a charpai…</div>
+        <div className="patience">
+          <div style={{ width: `${frac * 100}%`, background: color }} />
+        </div>
+      </div>
+    );
+  }
   if (c.phase === 'eating') return <div className="bubble eating">{c.kind === 'vip' ? 'Filming… tasting…' : 'Eating…'}</div>;
   if (c.phase === 'leaving' && c.mood === 'angry') return <div className="bubble angry">{c.kind === 'family' ? 'Chalo, plaza chalte hain!' : 'Bahut der kar di!'}</div>;
   if (c.phase === 'leaving' && c.mood === 'happy') return <div className="bubble happy">{c.kind === 'student' ? 'Ekdum mast!' : 'Wah! Mazaa aa gaya'}</div>;
@@ -74,8 +87,6 @@ function Bubble({ c }: { c: Customer }) {
 function MemberFigure({ c, member, index, count, bubble }: { c: Customer; member: Member; index: number; count: number; bubble?: RefObject<THREE.Group | null> }) {
   const { model, rig } = usePerson(member.model, member.paint);
   const group = useRef<THREE.Group>(null);
-  const seat = SEATS[c.seat];
-  const [sx, sz] = standSpot(seat);
   const [dx, dz] = doorSpot(c.bay, TYPES[c.kind]?.vehicle);
   const offset = (SEAT_OFFSETS[count] ?? SEAT_OFFSETS[1])[index] ?? 0;
 
@@ -89,7 +100,18 @@ function MemberFigure({ c, member, index, count, bubble }: { c: Customer; member
     if (bubble?.current) bubble.current.visible = g.visible;
     if (live.phase === 'driving') return;
     g.scale.setScalar(member.scale);
-    if (live.phase === 'waiting' || live.phase === 'eating') {
+    const seat = SEATS[live.seat];
+    if (live.phase === 'queued') {
+      // standing in front of the dhaba, side by side, looking at the charpais
+      const [qx, qz] = queueSpot(live.queueSlot);
+      g.position.set(qx + offset * 0.9, 0, qz);
+      g.rotation.y = 0;
+      pose(rig, 'stand', t, live.id + index * 1.3, false, false);
+      if (live.patience / live.maxPatience < 0.35) rig.head.rotation.y = Math.sin(t * 2 + index) * 0.7; // looking around, fed up
+      if (bubble?.current) bubble.current.position.set(qx, 2.05, qz);
+      return;
+    }
+    if (seat && (live.phase === 'waiting' || live.phase === 'eating')) {
       // sit side by side on the charpai edge, facing the highway
       const ax = Math.cos(seat.rot);
       const az = -Math.sin(seat.rot);
@@ -100,10 +122,13 @@ function MemberFigure({ c, member, index, count, bubble }: { c: Customer; member
       if (bubble?.current) bubble.current.position.set(seat.x, 1.75, seat.z);
       return;
     }
-    // walking from the vehicle to the charpai, or back; the party walks in a loose line
-    const p = Math.max(0, Math.min(1, (live.phaseSec - index * 0.45) / WALK_SEC));
-    const from: [number, number] = live.phase === 'arriving' ? [dx, dz] : [sx, sz];
-    const to: [number, number] = live.phase === 'arriving' ? [sx, sz] : [dx, dz];
+    // walking from the vehicle (or the queue) to the charpai (or the queue), or back; the party walks in a loose line
+    const seatSpot: [number, number] = seat ? standSpot(seat) : queueSpot(live.queueSlot);
+    const fromQueue = live.phase === 'arriving' && live.walkFrom === 'queue';
+    const start = fromQueue ? WALK_SEC - QUEUE_WALK_SEC : 0;
+    const p = Math.max(0, Math.min(1, (live.phaseSec - start - index * (fromQueue ? 0.2 : 0.45)) / (WALK_SEC - start)));
+    const from: [number, number] = live.phase === 'arriving' ? (fromQueue ? queueSpot(live.queueSlot) : [dx, dz]) : seatSpot;
+    const to: [number, number] = live.phase === 'arriving' ? seatSpot : [dx, dz];
     const heading = Math.atan2(to[0] - from[0], to[1] - from[1]);
     const side = offset * 0.9;
     const x = from[0] + (to[0] - from[0]) * p + Math.cos(heading) * side;

@@ -592,6 +592,8 @@ export function stepKitchen(s: KitchenState, dt: number, minutes: number): { sta
       events.push({ message: who, signal: 'parked' });
     }
     if (e.type === 'departed') events.push({ signal: 'departed' });
+    if (e.type === 'queued') events.push({ message: 'No free charpai! They are standing and waiting. Clear one fast', signal: 'queued' });
+    if (e.type === 'seated_from_queue') events.push({ message: 'A charpai is free. The waiting party sits down', signal: 'seated' });
     if (e.type === 'angry' || e.type === 'paid') {
       const c = e.customer;
       const stars = starsFor(c, rep.hygiene, rules.freeDal);
@@ -671,7 +673,10 @@ export function promptFor(s: KitchenState, target: Target): string {
     const pile = s.diner.dirty?.[seat];
     if (pile && pile.thalis + pile.glasses > 0) return held ? 'Dirty dishes · free your hands' : `Click: clear ${describeDishes(pile)}`;
     const c = s.diner.customers.find((x) => x.seat === seat);
-    if (!c) return 'Empty charpai';
+    if (!c) {
+      const queued = s.diner.customers.filter((x) => x.phase === 'queued').length;
+      return queued ? `Empty charpai · ${queued} waiting to sit` : 'Empty charpai';
+    }
     const who = c.name ?? { trucker: 'Trucker', family: 'Family', student: 'Students', vip: 'Guest' }[c.kind];
     if (c.phase !== 'waiting') return c.phase === 'eating' ? `${who} · eating` : who;
     const want = describeOrder(remaining(c));

@@ -5,6 +5,10 @@ import {
   DRIVE_SEC,
   EAT_SEC,
   WALK_SEC,
+  QUEUE_PATIENCE_RATE,
+  QUEUE_MAX,
+  QUEUE_WALK_SEC,
+  fullOrder,
   bill,
   deliver,
   newDiner,
@@ -48,12 +52,14 @@ describe('customers', () => {
     expect(pickOrder(0.999).roti).toBe(4);
   });
 
-  it('arrives over time and fills seats only up to the seat count', () => {
+  it('arrives over time and fills seats only up to the seat count, the rest queue', () => {
     let d = newDiner(300, 7);
     for (let m = 300; m < 900; m += 5) d = stepDiner(d, 0.1, m, SEATS).diner;
     expect(d.customers.length).toBeGreaterThan(0);
-    expect(d.customers.length).toBeLessThanOrEqual(SEATS);
-    expect(new Set(d.customers.map((c) => c.seat)).size).toBe(d.customers.length);
+    const seated = d.customers.filter((c) => c.seat >= 0);
+    expect(seated.length).toBeLessThanOrEqual(SEATS);
+    expect(new Set(seated.map((c) => c.seat)).size).toBe(seated.length);
+    expect(d.customers.filter((c) => c.seat === -1).length).toBeLessThanOrEqual(QUEUE_MAX);
   });
 
   it('walks in, waits, eats a full order and pays with a tip for great food', () => {
@@ -131,5 +137,67 @@ describe('customers', () => {
     const r = seatCustomer(d, { chai: 1, roti: 0, dal: 0 }, SEATS, { name: 'Ballu Paaji', bay: 3 })!;
     expect(r.customer.name).toBe('Ballu Paaji');
     expect(r.customer.bay).toBe(3);
+  });
+});
+
+describe('queue for a charpai', () => {
+  const full = () => {
+    let d = newDiner(400);
+    for (let i = 0; i < 4; i++) d = seatCustomer(d, fullOrder({ chai: 1 }), 4)!.diner;
+    return d;
+  };
+  const step = (d: ReturnType<typeof newDiner>, sec: number) => {
+    let x = d;
+    const events: string[] = [];
+    for (let i = 0; i < sec * 10; i++) {
+      const r = stepDiner({ ...x, nextArrivalMin: 1e9 }, 0.1, 400, 4);
+      x = r.diner;
+      events.push(...r.events.map((e) => e.type));
+    }
+    return { diner: x, events };
+  };
+
+  it('a fifth party waits standing instead of being turned away; at most three wait', () => {
+    let d = full();
+    for (let i = 0; i < 3; i++) {
+      const r = seatCustomer(d, fullOrder({ chai: 1 }), 4)!;
+      expect(r.customer.seat).toBe(-1);
+      expect(r.customer.queueSlot).toBe(i);
+      d = r.diner;
+    }
+    expect(seatCustomer(d, fullOrder({ chai: 1 }), 4)).toBeNull();
+    const r = step(d, DRIVE_SEC + WALK_SEC + 1);
+    expect(r.events).toContain('queued');
+    expect(r.diner.customers.filter((c) => c.phase === 'queued')).toHaveLength(3);
+  });
+
+  it('when a charpai frees up, the first in line walks over and sits', () => {
+    let d = seatCustomer(full(), fullOrder({ chai: 1 }), 4)!.diner;
+    d = step(d, DRIVE_SEC + WALK_SEC + 1).diner;
+    // the party at charpai 2 gives up and leaves (no dishes left behind)
+    d = { ...d, customers: d.customers.map((c) => (c.seat === 2 ? { ...c, phase: 'gone' as const } : c)) };
+    const r = step(d, 0.2);
+    expect(r.events).toContain('seated_from_queue');
+    const moved = r.diner.customers.find((c) => c.id === 5)!;
+    expect(moved.seat).toBe(2);
+    expect(moved.walkFrom).toBe('queue');
+    expect(step(r.diner, QUEUE_WALK_SEC + 0.2).diner.customers.find((c) => c.id === 5)!.phase).toBe('waiting');
+  });
+
+  it('a charpai with dirty dishes does not count as free', () => {
+    let d = seatCustomer(full(), fullOrder({ chai: 1 }), 4)!.diner;
+    d = step(d, DRIVE_SEC + WALK_SEC + 1).diner;
+    d = { ...d, customers: d.customers.filter((c) => c.seat !== 1), dirty: { 1: { thalis: 0, glasses: 1 } } };
+    expect(step(d, 1).diner.customers.find((c) => c.id === 5)!.phase).toBe('queued');
+  });
+
+  it('they lose patience more slowly while standing, but do leave', () => {
+    let d = seatCustomer(full(), fullOrder({ chai: 1 }), 4)!.diner;
+    d = step(d, DRIVE_SEC + WALK_SEC + 1).diner;
+    const q = d.customers.find((c) => c.id === 5)!;
+    const after = step(d, 10).diner.customers.find((c) => c.id === 5)!;
+    expect(q.patience - after.patience).toBeCloseTo(10 * QUEUE_PATIENCE_RATE, 0);
+    const r = step(d, 400);
+    expect(r.events).toContain('angry');
   });
 });

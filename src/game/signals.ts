@@ -43,6 +43,8 @@ export type Signal =
   // from the simulation tick
   | 'chai_cold'
   | 'food_cold'
+  | 'queued'
+  | 'seated'
   | 'paratha_ready'
   | 'paratha_burnt'
   | 'gas_out'
