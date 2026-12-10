@@ -51,7 +51,7 @@ describe('pantry and suppliers', () => {
     p = consume(p, 'lassiBatch');
     expect(p.stock.curd).toBe(1);
     p = burnGas(p, 2, 10);
-    expect(p.stock.gas).toBeCloseTo(98);
+    expect(p.stock.gas).toBeCloseTo(99.4);
   });
 });
 

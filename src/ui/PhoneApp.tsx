@@ -6,8 +6,10 @@ import { CHOTU, chotuStatus } from '../game/staff';
 import { unlocked } from '../game/missions';
 import { lockPointer } from '../scene/Player';
 import { sound } from '../audio/engine';
+import { menuEconomics } from '../game/economy';
+import dishesData from '../../content/dishes.json';
 
-type Tab = 'supplies' | 'staff' | 'reviews' | 'dhaba';
+type Tab = 'supplies' | 'menu' | 'staff' | 'reviews' | 'dhaba';
 
 /** Opens with P. The game pauses while the phone is up. */
 export function usePhoneKey() {
@@ -94,6 +96,45 @@ function Supplies() {
   );
 }
 
+/** What each dish on today's menu costs to make and earns. */
+function Menu() {
+  const menu = useGame((s) => s.kitchen.rules.menu);
+  const lines = menuEconomics(menu);
+  return (
+    <>
+      <table className="phone-table">
+        <thead>
+          <tr>
+            <th>Dish</th>
+            <th>Price</th>
+            <th>Costs to make</th>
+            <th>Margin</th>
+          </tr>
+        </thead>
+        <tbody>
+          {lines.map((l) => (
+            <tr key={l.dish}>
+              <td>{(dishesData as Record<string, { name: string }>)[l.dish].name}</td>
+              <td>₹{l.price}</td>
+              <td>₹{l.cost.toFixed(1)}</td>
+              <td>
+                <div className="meter">
+                  <div style={{ width: `${l.margin}%` }} />
+                </div>
+                {l.margin}%
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="phone-note">
+        Costs count stock at market price, spices, ghee, makkhan and malai, and gas while a burner is lit. Poor food sells for less: below Good, customers pay
+        80%; below Okay, half.
+      </p>
+    </>
+  );
+}
+
 function Staff() {
   const chotu = useGame((s) => s.kitchen.chotu);
   const cash = useGame((s) => s.kitchen.cash);
@@ -152,7 +193,7 @@ function DhabaSettings() {
       <label className="toggle">
         <input type="checkbox" checked={freeDal} onChange={(e) => setFreeDal(e.target.checked)} />
         <span>
-          <b>Free dal for truckers.</b> Bauji's old tradition: truckers never paid for dal. You lose ₹30 a plate, but truckers rate you a star higher and
+          <b>Free dal for truckers.</b> Bauji's old tradition: truckers never paid for dal. You lose the dal price on every plate, but truckers rate you a star higher and
           more of them stop.
         </span>
       </label>
@@ -173,14 +214,15 @@ export function PhoneApp() {
         <span>₹{cash.toLocaleString('en-IN')}</span>
       </div>
       <div className="tabs">
-        {(['supplies', 'staff', 'reviews', 'dhaba'] as Tab[]).map((t) => (
+        {(['supplies', 'menu', 'staff', 'reviews', 'dhaba'] as Tab[]).map((t) => (
           <button type="button" key={t} className={t === tab ? 'active' : ''} onClick={() => setTab(t)}>
-            {{ supplies: 'Supplies', staff: 'Staff', reviews: 'Reviews', dhaba: 'Dhaba' }[t]}
+            {{ supplies: 'Supplies', menu: 'Menu', staff: 'Staff', reviews: 'Reviews', dhaba: 'Dhaba' }[t]}
           </button>
         ))}
       </div>
       <div className="phone-body">
         {tab === 'supplies' && <Supplies />}
+        {tab === 'menu' && <Menu />}
         {tab === 'staff' && <Staff />}
         {tab === 'reviews' && <Reviews />}
         {tab === 'dhaba' && <DhabaSettings />}

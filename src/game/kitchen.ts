@@ -68,7 +68,7 @@ export type Held =
   | { kind: 'dough' }
   | { kind: 'stuffed' } // dough ball filled with aloo
   | { kind: 'rolled'; roll: number } // rolled-out paratha, ready for the tawa
-  | { kind: 'thali'; roti: number[]; dal: number | null; paratha?: number[]; butter?: boolean }
+  | { kind: 'thali'; roti: number[]; dal: number | null; paratha?: number[]; butter?: boolean; age?: number } // age: seconds since the first hot food went on
   | { kind: 'dirty'; thalis: number; glasses: number };
 
 export type Seat = `seat${number}`;
@@ -121,6 +121,8 @@ export const COSTS = ingredientsData.costs as Record<string, number>;
 export const STOCK = ingredientsData.stock;
 export const CHAI_WARM_SEC = 30; // poured chai stays hot this long
 export const CHAI_COLD_PENALTY = 40; // most quality a cold chai can lose
+export const FOOD_WARM_SEC = 45; // roti, paratha and dal on a thali stay hot this long
+export const FOOD_COLD_PENALTY = 35; // most quality cold food can lose
 export const THALI_MAX_ROTI = 6;
 export const THALI_MAX_PARATHA = 3;
 export const PERFECT_PARATHA = 85;
@@ -153,6 +155,17 @@ export function servedChaiQuality(quality: number, age: number): number {
   if (age <= CHAI_WARM_SEC) return quality;
   return Math.max(0, quality - Math.min(CHAI_COLD_PENALTY, Math.round(age - CHAI_WARM_SEC)));
 }
+
+/** Quality of hot food on a thali that has been waiting `age` seconds. */
+export function servedFoodQuality(quality: number, age: number): number {
+  if (age <= FOOD_WARM_SEC) return quality;
+  return Math.max(0, quality - Math.min(FOOD_COLD_PENALTY, Math.round(age - FOOD_WARM_SEC)));
+}
+
+type Thali = Extract<Held, { kind: 'thali' }>;
+const thaliHasFood = (t: Thali) => t.roti.length + (t.paratha?.length ?? 0) + (t.dal !== null ? 1 : 0) > 0;
+/** Adds food to a thali; the clock starts with the first hot item. */
+const onThali = (t: Thali, patch: Partial<Thali>): Thali => ({ ...t, ...patch, age: thaliHasFood(t) ? (t.age ?? 0) : 0 });
 
 /** Takes money out of the galla and records it as today's spending. */
 export function spend(s: KitchenState, amount: number): KitchenState {
@@ -310,7 +323,7 @@ export function interact(s: KitchenState, target: Target, ctx: InteractContext =
         if (!r) return { state: s, message: 'No roti in the tandoor' };
         const note = r.state === 'raw' ? 'Raw!' : r.state === 'cooking' ? 'A bit pale' : r.state === 'burnt' ? 'Burnt!' : 'Perfect roti';
         return {
-          state: { ...s, tandoor: r.tandoor, held: { ...held, roti: [...held.roti, r.quality] } },
+          state: { ...s, tandoor: r.tandoor, held: onThali(held, { roti: [...held.roti, r.quality] }) },
           message: `${note} · ${held.roti.length + 1} on the thali`,
         };
       }
@@ -322,7 +335,7 @@ export function interact(s: KitchenState, target: Target, ctx: InteractContext =
         if (held.dal !== null) return { state: s, message: 'There is already dal on this thali' };
         const r = serveDal(s.dal);
         if (!r) return { state: s, message: dalStatus(s.dal) };
-        return { state: { ...s, dal: r.pot, held: { ...held, dal: r.quality } }, message: 'A katori of dal on the thali' };
+        return { state: { ...s, dal: r.pot, held: onThali(held, { dal: r.quality }) }, message: 'A katori of dal on the thali' };
       }
       if (!held) {
         const r = startBatch(s.dal, s.cash);
@@ -367,7 +380,7 @@ export function interact(s: KitchenState, target: Target, ctx: InteractContext =
         const note =
           sideState(p.up) === 'raw' || sideState(p.down) === 'raw' ? 'Still raw on one side!' : sideState(p.down) === 'burnt' || sideState(p.up) === 'burnt' ? 'Burnt!' : r.quality >= PERFECT_PARATHA ? 'Golden and crisp' : 'Done';
         return {
-          state: { ...s, tawa: r.tawa, held: { ...held, paratha: [...(held.paratha ?? []), r.quality] } },
+          state: { ...s, tawa: r.tawa, held: onThali(held, { paratha: [...(held.paratha ?? []), r.quality] }) },
           message: `${note} · ${(held.paratha?.length ?? 0) + 1} paratha on the thali`,
           signals: r.quality >= 60 ? ['paratha_cooked'] : [],
         };
@@ -436,9 +449,11 @@ function serveSeat(s: KitchenState, seat: number): InteractResult {
     return { state: { ...s, diner: r.diner, held: null }, message: r.message };
   }
   if (held?.kind === 'thali') {
-    const parathas = held.paratha ?? [];
+    const age = held.age ?? 0;
+    const cool = (q: number) => servedFoodQuality(q, age);
+    const parathas = (held.paratha ?? []).map(cool);
     if (held.roti.length === 0 && held.dal === null && parathas.length === 0) return { state: s, message: 'The thali is empty' };
-    const r = deliver(s.diner, seat, { roti: held.roti, dal: held.dal, paratha: parathas });
+    const r = deliver(s.diner, seat, { roti: held.roti.map(cool), dal: held.dal === null ? null : cool(held.dal), paratha: parathas });
     if (!r.ok) return { state: s, message: r.message };
     const leftRoti = r.leftover.roti ?? [];
     const leftDal = r.leftover.dal ?? null;
@@ -450,7 +465,16 @@ function serveSeat(s: KitchenState, seat: number): InteractResult {
       state: {
         ...s,
         diner: r.diner,
-        held: keep ? { kind: 'thali', roti: leftRoti, dal: leftDal, ...(leftParatha.length ? { paratha: leftParatha, butter: held.butter } : {}) } : null,
+        // leftovers keep their original quality; cooling is applied again when they are served
+        held: keep
+          ? {
+              kind: 'thali',
+              roti: held.roti.slice(held.roti.length - leftRoti.length),
+              dal: leftDal === null ? null : held.dal,
+              ...(leftParatha.length ? { paratha: (held.paratha ?? []).slice(parathas.length - leftParatha.length), butter: held.butter } : {}),
+              age,
+            }
+          : null,
       },
       message: r.message,
       signals: Array.from({ length: perfect }, () => 'perfect_paratha' as Signal),
@@ -520,6 +544,11 @@ export function stepKitchen(s: KitchenState, dt: number, minutes: number): { sta
   }
 
   let held = s.held;
+  if (held?.kind === 'thali' && thaliHasFood(held)) {
+    const age = (held.age ?? 0) + dt;
+    if ((held.age ?? 0) <= FOOD_WARM_SEC && age > FOOD_WARM_SEC) events.push({ message: 'The food on the thali is going cold!', signal: 'food_cold' });
+    held = { ...held, age };
+  }
   if (held?.kind === 'chai') {
     const age = held.age + dt;
     if (held.age <= CHAI_WARM_SEC && age > CHAI_WARM_SEC) events.push({ message: 'The chai is getting cold!', signal: 'chai_cold' });
@@ -741,7 +770,8 @@ export function heldLabel(held: Held | null): string {
       if (held.roti.length) parts.push(`${held.roti.length} roti`);
       if (held.paratha?.length) parts.push(`${held.paratha.length} paratha${held.butter ? ' with makkhan' : ''}`);
       if (held.dal !== null) parts.push('dal');
-      return `Holding: thali${parts.length ? ` (${parts.join(', ')})` : ' (empty)'}`;
+      const cold = (held.age ?? 0) > FOOD_WARM_SEC && thaliHasFood(held) ? ', going cold' : '';
+      return `Holding: thali${parts.length ? ` (${parts.join(', ')}${cold})` : ' (empty)'}`;
     }
   }
 }

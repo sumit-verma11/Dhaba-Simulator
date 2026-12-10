@@ -36,6 +36,11 @@ The full design lives in the "Dhaba Simulator — Game Design & Architecture Doc
 - Model export: `gltf-transform optimize` must keep `--palette false --prune-attributes false --join false --flatten false` or recolourable materials and painted-art UVs are lost; materials that must stay separate need distinct properties. The trucker is a jointed rig (hips, thigh/shin, torso, upper_arm/forearm, head) animated in code; `--flatten false` keeps its hierarchy.
 
 ## Rules
+0. **Depth and detail are required for everything built.** A feature is only done when every layer is complete:
+   simulation rules with tuned numbers and edge cases (running out, full, cancelled, saved and loaded); content in `content/`;
+   models and visuals for every state (not placeholders); animation; sound for every action; HUD, prompt and phone feedback;
+   Bauji/recipe-card guidance; unit tests; an e2e path; screenshots reviewed; and the "As built" parts of the design doc
+   and Build Report updated. Before starting a new stage, audit what exists for missing depth and fix it first.
 1. Simulation runs in the store/systems, rendering only displays it. Game logic changes need a Vitest test.
 2. New content (dishes, customers, missions) is data in `content/`, not hard-coded.
 3. Performance budget (M1 MacBook Air, 60 fps): ≤150 draw calls, ≤500k triangles, DPR ≤1.5, every asset file < 25 MiB

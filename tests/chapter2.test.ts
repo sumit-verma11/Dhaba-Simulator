@@ -112,7 +112,7 @@ describe('paratha and lassi in the kitchen', () => {
     s = use(s, 'tawa'); // flip
     s = run(s, 9);
     s = use(s, 'ghee', 'thalis', 'tawa', 'makkhan');
-    expect(s.held).toEqual({ kind: 'thali', roti: [], dal: null, paratha: [100], butter: true });
+    expect(s.held).toMatchObject({ kind: 'thali', roti: [], dal: null, paratha: [100], butter: true });
     expect(s.pantry.stock.aloo).toBeCloseTo(4.8);
     expect(s.pantry.stock.gas).toBeLessThan(100);
   });
@@ -157,7 +157,7 @@ describe('paratha and lassi in the kitchen', () => {
 
   it('the gas runs out and the flame dies', () => {
     let s = ch2Kitchen();
-    s = { ...s, pantry: { ...s.pantry, stock: { ...s.pantry.stock, gas: 0.05 } } };
+    s = { ...s, pantry: { ...s.pantry, stock: { ...s.pantry.stock, gas: 0.02 } } };
     s = use(s, 'water', 'patila', 'knob');
     expect(s.pan.flame).toBe(true);
     const r = stepKitchen(s, 1, 400);

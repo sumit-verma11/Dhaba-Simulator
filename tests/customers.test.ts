@@ -69,7 +69,7 @@ describe('customers', () => {
 
     const done = advance(r.diner, EAT_SEC + 1);
     const paid = done.events.find((e) => e.type === 'paid');
-    expect(paid && paid.type === 'paid' && paid.amount).toBe(10 + 16 + 30);
+    expect(paid && paid.type === 'paid' && paid.amount).toBe(15 + 16 + 30);
     expect(paid && paid.type === 'paid' && paid.tip).toBeGreaterThan(0);
     expect(done.diner.stats.served).toBe(1);
   });

@@ -2,11 +2,36 @@ import { useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useGame } from '../game/store';
-import type { Held } from '../game/kitchen';
+import { CHAI_WARM_SEC, FOOD_WARM_SEC, type Held } from '../game/kitchen';
 import { Model } from './ChaiStation';
 import { palette } from './palette';
 
 const offset = new THREE.Vector3(0.28, -0.26, -0.55); // lower right of the view
+
+/** Wisps of steam rising off hot food; they thin out and stop as it cools. */
+function HeldSteam({ warmth }: { warmth: number }) {
+  const group = useRef<THREE.Group>(null);
+  useFrame(({ clock }) => {
+    const g = group.current;
+    if (!g) return;
+    g.children.forEach((puff, i) => {
+      const k = (clock.elapsedTime * 0.7 + i / 3) % 1;
+      puff.position.set(Math.sin(i * 2.1 + k * 3) * 0.03, 0.03 + k * 0.16, Math.cos(i * 1.3) * 0.03);
+      puff.scale.setScalar(0.6 + k * 1.2);
+      ((puff as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = 0.28 * warmth * (1 - k);
+    });
+  });
+  return (
+    <group ref={group}>
+      {[0, 1, 2].map((i) => (
+        <mesh key={i}>
+          <sphereGeometry args={[0.025, 8, 6]} />
+          <meshBasicMaterial color="#ffffff" transparent opacity={0.2} depthWrite={false} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
 const target = new THREE.Vector3();
 
 function Contents({ held }: { held: Held }) {
@@ -17,6 +42,7 @@ function Contents({ held }: { held: Held }) {
       return (
         <group scale={1.4}>
           <Model name="chai_glass" />
+          {held.age < CHAI_WARM_SEC && <HeldSteam warmth={1 - held.age / CHAI_WARM_SEC} />}
           <mesh position={[0, 0.07, 0]} rotation={[-Math.PI / 2, 0, 0]}>
             <circleGeometry args={[0.03, 12]} />
             <meshStandardMaterial color={held.age > 30 ? '#8a6a4a' : '#a5703f'} roughness={0.4} />
@@ -79,6 +105,9 @@ function Contents({ held }: { held: Held }) {
       return (
         <group rotation={[0.35, 0, 0]} position={[-0.05, -0.04, 0]}>
           <Model name="thali" />
+          {held.roti.length + (held.paratha?.length ?? 0) + (held.dal !== null ? 1 : 0) > 0 && (held.age ?? 0) < FOOD_WARM_SEC && (
+            <HeldSteam warmth={1 - (held.age ?? 0) / FOOD_WARM_SEC} />
+          )}
           {held.roti.slice(0, 6).map((_, i) => (
             <mesh key={i} position={[-0.05, 0.015 + i * 0.006, 0.03]} rotation={[-Math.PI / 2, 0, i * 0.4]}>
               <circleGeometry args={[0.075, 16]} />

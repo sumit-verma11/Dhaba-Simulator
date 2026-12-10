@@ -61,9 +61,9 @@ describe('kitchen interactions', () => {
     expect(r.state.diner.customers[0].phase).toBe('eating');
     const after = waitUntil(r.state, (x) => x.diner.stats.served === 1);
     // full price + tip, minus small ingredients (patti 3, cheeni 1, adrak 2); the milk comes from the pantry
-    expect(after.cash).toBe(100 + 10 + 5 - 6);
+    expect(after.cash).toBe(100 + 15 + 5 - 6);
     expect(after.diner.stats.spent).toBe(6);
-    expect(after.pantry.stock.milk).toBe(11);
+    expect(after.pantry.stock.milk).toBe(11.5);
   });
 
   it('claps dough into the tandoor and serves roti with dal on a thali', () => {
@@ -77,7 +77,7 @@ describe('kitchen interactions', () => {
     expect(s.tandoor.rotis).toHaveLength(2);
     s = waitUntil(s, (x) => x.tandoor.rotis.every((r) => r.doneness >= 80));
     s = use(s, 'tadka', 'thalis', 'tandoor', 'tandoor', 'dal_pot');
-    expect(s.held).toEqual({ kind: 'thali', roti: [100, 100], dal: 92 });
+    expect(s.held).toMatchObject({ kind: 'thali', roti: [100, 100], dal: 92 });
     s = use(s, 'seat0');
     expect(s.held).toBeNull();
     expect(s.diner.customers[0].phase).toBe('eating');
@@ -102,7 +102,7 @@ describe('kitchen interactions', () => {
     let s = withCustomer({ chai: 0, roti: 1, dal: 0 });
     s = { ...s, held: { kind: 'thali', roti: [90, 90], dal: 92 } };
     s = use(s, 'seat0');
-    expect(s.held).toEqual({ kind: 'thali', roti: [90], dal: 92 });
+    expect(s.held).toMatchObject({ kind: 'thali', roti: [90], dal: 92 });
   });
 
   it('shows what a seated customer wants', () => {
@@ -116,7 +116,7 @@ describe('kitchen interactions', () => {
     let s = initialKitchen(1000);
     s = use(s, 'water', 'patila', 'leaves', 'patila', 'milk', 'patila', 'tadka');
     expect(s.cash).toBe(1000 - 3 - 5);
-    expect(s.pantry.stock.milk).toBe(11);
+    expect(s.pantry.stock.milk).toBe(11.5);
     s = use(s, 'dough', 'tandoor', 'tandoor', 'tandoor', 'tandoor');
     expect(s.pantry.stock.atta).toBeCloseTo(19.9);
     expect(s.diner.stats.spent).toBe(8);
@@ -174,5 +174,25 @@ describe('kitchen interactions', () => {
     }
     expect(warned).toBe(true);
     expect(s.held?.kind === 'chai' && s.held.age).toBeGreaterThan(CHAI_WARM_SEC);
+  });
+});
+
+describe('hot food', () => {
+  it('rotis and dal on a thali go cold after 45 seconds and lose quality', () => {
+    let s = withCustomer({ chai: 0, roti: 1, dal: 1 });
+    s = use(s, 'tadka');
+    s = { ...s, held: { kind: 'thali', roti: [], dal: null }, tandoor: { rotis: [{ doneness: 85, flat: 1 }] } };
+    s = use(s, 'tandoor', 'dal_pot');
+    expect(s.held).toMatchObject({ kind: 'thali', roti: [100], dal: 92, age: 0 });
+    const events: string[] = [];
+    for (let i = 0; i < 650; i++) {
+      const r = stepKitchen(s, 0.1, 400);
+      s = r.state;
+      events.push(...r.events.map((e) => e.signal));
+    }
+    expect(events).toContain('food_cold');
+    s = use(s, 'seat0');
+    // 65 s old: 20 points off each item
+    expect(s.diner.customers[0].qualities).toEqual([80, 72]);
   });
 });

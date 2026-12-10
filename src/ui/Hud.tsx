@@ -88,6 +88,7 @@ function RecipeCard() {
         <li>Dough ball, click the tandoor, clap 3 times in rhythm</li>
         <li>Take a thali, pull rotis when golden (not black!)</li>
         <li>Tadka on the dal, then a katori on the thali</li>
+        <li>Serve within 45 seconds, before it goes cold</li>
       </ol>
       {menu.includes('paratha') && (
         <>

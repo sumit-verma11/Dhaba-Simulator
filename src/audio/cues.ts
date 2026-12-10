@@ -32,6 +32,7 @@ const CUES: Partial<Record<Signal, SoundName>> = {
   cleared: 'clink',
   washed: 'splash',
   chai_cold: 'miss',
+  food_cold: 'miss',
   stuffed: 'plop',
   paratha_on: 'sizzle',
   flipped: 'slap',
