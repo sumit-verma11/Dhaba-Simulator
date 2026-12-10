@@ -29,3 +29,4 @@ assets-raw/
 test-results/
 playwright-report/
 screenshots/
+__pycache__/

@@ -1,10 +1,12 @@
-// Jointed people (truckers, families, students, Chotu, Raju) and the poses that animate them.
-// Every model shares the same joints (see blender/scripts/people.py), plus face parts for
-// blinking, brows and a mouth, and optional 'var_' parts (hair, turban, beard, glasses...).
+// People (truckers, families, students, Chotu, Raju) and the poses that animate them.
+// Every model is a smooth skinned character on the same armature (see blender/scripts/people.py):
+// body bones down to fingers, thumbs and feet, and face bones for the jaw, eyelids, brows and lip
+// corners, plus optional 'var_' parts (hair, turban, beard, glasses...).
 //
-// For speed each person is rebuilt at load into ONE skinned mesh: every part becomes a bone,
-// every material colour is baked into vertex colours, and the chosen variants are merged in.
-// That is one draw call per person instead of thirty.
+// For speed each person is rebuilt at load into ONE skinned mesh: the chosen parts are merged,
+// every material colour is baked into vertex colours, and the weights are remapped onto one
+// skeleton whose bone rotations are character-frame controls (see personMesh.ts).
+// That is one draw call per person instead of fifty.
 import { useMemo } from 'react';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
@@ -27,29 +29,39 @@ export function usePerson(name: PersonModel, look: Look) {
 export type PoseKind = 'walk' | 'sit' | 'eat' | 'stand' | 'scrub' | 'carry' | 'film';
 export type Mood = 'neutral' | 'happy' | 'impatient' | 'angry' | 'talking';
 
-/** Blinks, brows and mouth. Lids close by scaling down from their top edge; the mouth opens by scaling. */
+/** Blinks, brows, the jaw and lip corners. Upper lids rotate down over the eyes; the jaw opens to talk,
+ * chew and shout; the lip corners turn up for a smile and down when cross. */
 export function face(rig: Rig, t: number, seed: number, mood: Mood = 'neutral', chewing = false) {
   // a blink lasts 0.15 s, every 3–5 s, out of step between people
   const period = 3 + (seed % 7) * 0.3;
   const phase = (t + seed * 0.77) % period;
   const blink = phase < 0.15 ? Math.sin((phase / 0.15) * Math.PI) : 0;
-  const open = mood === 'angry' ? 0.05 : 0.16;
-  for (const lid of [rig.lid_L, rig.lid_R]) lid.scale.set(1, open + (1 - open) * blink, 1);
-  // brows: down and in when cross, up when happy
-  const tilt = mood === 'angry' ? 0.35 : mood === 'impatient' ? 0.18 : mood === 'happy' ? -0.12 : 0;
-  rig.brow_L.rotation.z = -tilt;
-  rig.brow_R.rotation.z = tilt;
-  // mouth: chewing, talking, smiling, or a tight line
-  let sx = 1;
-  let sy = 1;
-  if (chewing) sy = 1 + 1.2 * Math.abs(Math.sin(t * 7 + seed));
-  else if (mood === 'talking') sy = 1 + 1.6 * Math.abs(Math.sin(t * 11 + seed) * Math.sin(t * 3.7));
-  else if (mood === 'happy') sx = 1.25;
-  else if (mood === 'angry') {
-    sx = 0.8;
-    sy = 1.5 + 0.8 * Math.abs(Math.sin(t * 9)); // shouting
-  } else if (mood === 'impatient') sx = 0.85;
-  rig.mouth.scale.set(sx, sy, 1);
+  const squint = mood === 'angry' ? 0.45 : mood === 'impatient' ? 0.2 : mood === 'happy' ? 0.25 : 0;
+  const lid = squint + (1.15 - squint) * blink;
+  rig.lid_L.rotation.x = lid;
+  rig.lid_R.rotation.x = lid;
+  // brows: inner ends down when cross, outer ends down (a soft, worried look) when impatient
+  const tilt = mood === 'angry' ? 0.32 : mood === 'impatient' ? -0.12 : mood === 'happy' ? -0.06 : 0;
+  rig.brow_L.rotation.z = tilt;
+  rig.brow_R.rotation.z = -tilt;
+  // jaw: chewing, talking (syllables), shouting, or closed
+  let jaw = 0;
+  if (chewing) jaw = 0.1 * Math.abs(Math.sin(t * 7 + seed));
+  else if (mood === 'talking') jaw = 0.16 * Math.abs(Math.sin(t * 11 + seed) * Math.sin(t * 3.7));
+  else if (mood === 'angry') jaw = 0.14 + 0.1 * Math.abs(Math.sin(t * 9)); // shouting
+  rig.jaw.rotation.x = jaw;
+  // lip corners
+  const smile = mood === 'happy' ? 0.4 : mood === 'talking' ? 0.12 : mood === 'angry' ? -0.25 : mood === 'impatient' ? -0.18 : 0;
+  rig.lip_L.rotation.z = smile;
+  rig.lip_R.rotation.z = -smile;
+}
+
+/** Hands at rest: fingers loosely curled, the thumb in. `grip` closes them (holding, eating). */
+function hands(rig: Rig, grip = 0) {
+  rig.fingers_L.rotation.x = -(0.25 + 0.9 * grip);
+  rig.fingers_R.rotation.x = -(0.25 + 0.9 * grip);
+  rig.thumb_L.rotation.z = -0.15 - 0.3 * grip;
+  rig.thumb_R.rotation.z = 0.15 + 0.3 * grip;
 }
 
 /** Poses the rig for this frame. Rotations are about x; negative x swings a limb forward. */
@@ -58,6 +70,7 @@ export function pose(rig: Rig, kind: PoseKind, t: number, seed: number, impatien
   const breathe = Math.sin(t * 1.6 + seed) * 0.012;
   rig.torso.rotation.x = breathe;
   face(rig, t, seed, mood ?? (angry ? 'angry' : impatient ? 'impatient' : 'neutral'), kind === 'eat');
+  hands(rig, kind === 'carry' || kind === 'film' ? 1 : kind === 'eat' ? 0.6 : 0);
   if (kind === 'walk' || kind === 'carry') {
     const w = t * (angry ? 10 : 7.5);
     const swing = angry ? 0.65 : 0.5;
@@ -67,6 +80,9 @@ export function pose(rig: Rig, kind: PoseKind, t: number, seed: number, impatien
     rig.shin_L.rotation.x = 0.15 + 0.45 * Math.max(0, Math.sin(w - Math.PI / 2));
     rig.shin_R.rotation.x = 0.15 + 0.45 * Math.max(0, Math.sin(w + Math.PI / 2));
     rig.hips.rotation.y = Math.sin(w) * 0.06;
+    // feet: toes lift on the swing, push off behind
+    rig.foot_L.rotation.x = -0.25 * Math.max(0, Math.sin(w)) + 0.2 * Math.max(0, -Math.sin(w));
+    rig.foot_R.rotation.x = -0.25 * Math.max(0, -Math.sin(w)) + 0.2 * Math.max(0, Math.sin(w));
     if (kind === 'carry') {
       // both arms forward, holding a stack of dishes
       rig.upper_arm_L.rotation.x = -0.5;
@@ -132,6 +148,8 @@ export function pose(rig: Rig, kind: PoseKind, t: number, seed: number, impatien
   rig.thigh_R.rotation.z = -0.06;
   rig.shin_L.rotation.x = Math.PI / 2;
   rig.shin_R.rotation.x = Math.PI / 2;
+  rig.hand_L.rotation.x = -0.3; // palms resting on the knees
+  rig.hand_R.rotation.x = -0.3;
   rig.upper_arm_L.rotation.x = -0.55;
   rig.upper_arm_R.rotation.x = -0.55;
   rig.forearm_L.rotation.x = -0.75;
