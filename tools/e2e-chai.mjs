@@ -78,6 +78,8 @@ try {
   await until(() => window.__game.getState().kitchen.tandoor.rotis.every((r) => r.doneness >= 80), 'rotis golden');
   // dal with tadka, assemble the thali, serve
   await use('tadka', 'thalis', 'tandoor', 'tandoor', 'dal_pot');
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: 'screenshots/held-thali.png', timeout: 90000 }).catch(() => {});
   const held = await game(() => window.__game.getState().kitchen.held);
   check(held?.kind === 'thali' && held.roti.length === 2 && held.dal === 92, 'thali has 2 roti and tadka dal');
   await use('seat0');
@@ -96,7 +98,21 @@ try {
   const k = await game(() => window.__game.getState().kitchen);
   console.log(`cash ₹${k.cash}, served ${k.diner.stats.served}, earned ₹${k.diner.stats.earned}`);
   check(k.diner.stats.earned >= 56, 'paid at least full price (₹56)');
-  check(k.cash === 2000 + k.diner.stats.earned + 100, 'mission reward of ₹100 paid');
+  check(k.diner.stats.spent === 14 + 4 + 5, `ingredients charged: chai ₹14, 2 dough ₹4, tadka ₹5 (spent ₹${k.diner.stats.spent})`);
+  check(k.cash === 2000 + k.diner.stats.earned - k.diner.stats.spent + 100, 'cash = start + earnings − spending + ₹100 reward');
+
+  // dirty dishes: left on the charpai, cleared, scrubbed
+  await until(() => !!window.__game.getState().kitchen.diner.dirty[0], 'dirty dishes on the charpai');
+  const pile = await game(() => window.__game.getState().kitchen.diner.dirty[0]);
+  check(pile.thalis === 1 && pile.glasses === 1, 'customer left 1 thali and 1 glass');
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: 'screenshots/dirty-dishes.png', timeout: 90000 }).catch(() => {});
+  await use('seat0', 'sink');
+  const tub = await game(() => window.__game.getState().kitchen.dishes.sink);
+  check(tub.thalis === 1 && tub.glasses === 1, 'dishes in the washing tub');
+  await use('sink', 'sink');
+  const dishes = await game(() => window.__game.getState().kitchen.dishes);
+  check(dishes.thalis === 6 && dishes.glasses === 8, 'all dishes clean again (6 thalis, 8 glasses)');
   check(k.diner.stats.angry === 0, 'nobody left angry');
 
   // every synthesised sound plays without throwing
@@ -104,7 +120,7 @@ try {
     const s = window.__sound;
     s.start();
     await s.ctx?.resume();
-    const names = ['pickup', 'clink', 'plop', 'ignite', 'click', 'pour', 'clap', 'miss', 'slap', 'scrape', 'sizzle',
+    const names = ['splash', 'pickup', 'clink', 'plop', 'ignite', 'click', 'pour', 'clap', 'miss', 'slap', 'scrape', 'sizzle',
       'ladle', 'coins', 'success', 'bubble', 'spill', 'horn', 'grumble', 'ring', 'whoosh', 'brake', 'engine'];
     names.forEach((n) => s.play(n));
     s.toggleMusic();
@@ -112,6 +128,8 @@ try {
     return { state: s.ctx?.state ?? 'none', count: names.length };
   });
   check(soundCheck.state !== 'none', `audio engine started (${soundCheck.state}), ${soundCheck.count} sounds played`);
+  const report = await game(() => window.__game.getState().kitchen.diner.stats);
+  check(report.spent > 0, 'day report has spending to show');
 
   // end of day report
   await game(() => window.__game.setState({ minutes: 26 * 60 - 0.1 }));

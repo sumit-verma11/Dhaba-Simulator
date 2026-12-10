@@ -191,6 +191,10 @@ class SoundEngine {
         o.stop(t + 3.2);
         return;
       }
+      case 'splash': // scrubbing a dish in the tub
+        this.noiseHit('sfx', { freq: 1400, q: 1.5, dur: 0.35, peak: 0.35, attack: 0.02 });
+        this.tone('sfx', { at: 0.2, freq: 2637, dur: 0.2, peak: 0.06 });
+        return;
       case 'whoosh': {
         const { f, t } = this.noiseHit('ambience', { type: 'lowpass', freq: 300, dur: 2.2, peak: 0.5, attack: 1.0 });
         f.frequency.linearRampToValueAtTime(1200, t + 1.0);
@@ -384,6 +388,7 @@ export type SoundName =
   | 'ring'
   | 'whoosh'
   | 'brake'
-  | 'engine';
+  | 'engine'
+  | 'splash';
 
 export const sound = new SoundEngine();

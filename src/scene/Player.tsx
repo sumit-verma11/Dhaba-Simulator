@@ -18,12 +18,13 @@ export const KEY_MAP: { name: Controls; keys: string[] }[] = [
 const WALK_SPEED = 3.2; // m/s
 const SPRINT_SPEED = 5.5;
 const EYE_HEIGHT = 1.6;
-// Dev/test helper: ?spawn=kitchen|tandoor|seating picks the starting viewpoint.
+// Dev/test helper: ?spawn=kitchen|tandoor|seating|sink picks the starting viewpoint.
 const SPAWNS = {
   default: { at: [0, 1.2, -17] as [number, number, number], look: [0, 1.6, 0] as [number, number, number] },
   kitchen: { at: [-2.9, 1.2, 3.7] as [number, number, number], look: [-3.0, 1.05, 5.3] as [number, number, number] },
   tandoor: { at: [1.9, 1.2, 2.2] as [number, number, number], look: [3.0, 0.7, 4.6] as [number, number, number] },
   seating: { at: [0.5, 1.2, -9] as [number, number, number], look: [0, 0.9, -2] as [number, number, number] },
+  sink: { at: [5.3, 1.2, 1.0] as [number, number, number], look: [6.9, 0.6, 2.7] as [number, number, number] },
 };
 const spawnKey = new URLSearchParams(globalThis.location?.search ?? '').get('spawn');
 export const SPAWN_POINT = SPAWNS[(spawnKey ?? 'default') as keyof typeof SPAWNS] ?? SPAWNS.default;

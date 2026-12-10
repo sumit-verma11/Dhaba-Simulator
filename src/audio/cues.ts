@@ -27,6 +27,9 @@ const CUES: Partial<Record<Signal, SoundName>> = {
   departed: 'engine',
   angry: 'grumble',
   paid: 'coins',
+  cleared: 'clink',
+  washed: 'splash',
+  chai_cold: 'miss',
 };
 
 /** Sounds for a batch of signals, without repeats. `fail` stays silent. */

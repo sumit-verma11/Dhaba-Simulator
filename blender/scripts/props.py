@@ -159,48 +159,56 @@ def chulha():
     export('chulha.glb')
 
 
-def trucker(sitting=False):
-    """Stylised trucker. Materials named 'turban' and 'kurta' are recoloured per customer in the game."""
+def trucker():
+    """Stylised trucker with jointed parts the game animates:
+    hips -> thigh_L/R -> shin_L/R, torso -> upper_arm_L/R -> forearm_L/R, torso -> head.
+    Standing rest pose, facing -Y in Blender (+Z in the game). Materials named 'turban' and
+    'kurta' are recoloured per customer."""
+    from common import make_part, export_rig
     skin = material('skin', '#9c6a45', roughness=0.7)
     kurta = material('kurta', '#3d6fb6', roughness=0.85)
     pajama = material('pajama', '#e9e4d8', roughness=0.9)
     turban = material('turban', '#e67e22', roughness=0.8)
     beard = material('beard', '#2b2420', roughness=1.0)
     shoe = material('shoe', '#2e2620', roughness=0.8)
-    hip = 0.5 if sitting else 0.92
-    # legs
-    for side in (-0.09, 0.09):
-        if sitting:
-            box(f'thigh{side}', (0.13, 0.42, 0.13), (side, -0.2, hip), pajama, bevel=0.03)
-            box(f'shin{side}', (0.11, 0.11, 0.46), (side, -0.4, hip - 0.24), pajama, bevel=0.03)
-            box(f'shoe{side}', (0.11, 0.22, 0.07), (side, -0.45, 0.035), shoe, bevel=0.02)
-        else:
-            box(f'leg{side}', (0.12, 0.12, 0.88), (side, 0, 0.47), pajama, bevel=0.03)
-            box(f'shoe{side}', (0.11, 0.22, 0.07), (side, -0.04, 0.035), shoe, bevel=0.02)
-    # kurta torso (long, flared at the hem)
-    hem = hip - (0.08 if sitting else 0.32)
-    lathe('kurta', [(0.0, hem), (0.24, hem), (0.2, hip + 0.1), (0.21, hip + 0.4), (0.19, hip + 0.55),
-                    (0.08, hip + 0.6), (0.0, hip + 0.6)], kurta, segments=20).scale = (1, 0.72, 1)
-    # arms resting on the thighs when sitting, hanging when standing
-    for side in (-0.25, 0.25):
-        arm = box(f'arm{side}', (0.09, 0.09, 0.5), (side, -0.06 if sitting else 0, hip + 0.3), kurta, bevel=0.03)
-        if sitting:
-            arm.rotation_euler = (math.radians(35), 0, 0)
-        box(f'hand{side}', (0.08, 0.08, 0.09), (side, -0.24 if sitting else 0, hip + (0.08 if sitting else 0.02)), skin, bevel=0.03)
-    # head, beard and turban
+    hip, knee, shoulder = 0.92, 0.5, 1.47
+    hips = make_part('hips', [box('pelvis', (0.3, 0.18, 0.12), (0, 0, hip), pajama, bevel=0.03)], (0, 0, hip))
+    torso = make_part('torso', [
+        lathe('kurta_body', [(0.0, hip - 0.3), (0.24, hip - 0.3), (0.2, hip + 0.1), (0.21, hip + 0.4),
+                              (0.19, hip + 0.55), (0.08, hip + 0.6), (0.0, hip + 0.6)], kurta, segments=20),
+    ], (0, 0, hip), parent=hips)
+    # flatten the kurta front-to-back, baked into the mesh so the arms and head are not squashed
+    torso.scale = (1, 0.72, 1)
+    bpy.ops.object.select_all(action='DESELECT')
+    torso.select_set(True)
+    bpy.context.view_layer.objects.active = torso
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    bpy.ops.object.select_all(action='DESELECT')
+    for side, sx in (('L', -0.09), ('R', 0.09)):
+        thigh = make_part(f'thigh_{side}', [box(f'thigh{side}', (0.13, 0.13, hip - knee), (sx, 0, (hip + knee) / 2), pajama, bevel=0.03)],
+                          (sx, 0, hip), parent=hips)
+        make_part(f'shin_{side}', [
+            box(f'shin{side}', (0.12, 0.12, knee - 0.07), (sx, 0, (knee + 0.07) / 2), pajama, bevel=0.03),
+            box(f'shoe{side}', (0.11, 0.22, 0.07), (sx, -0.04, 0.035), shoe, bevel=0.02),
+        ], (sx, 0, knee), parent=thigh)
+    for side, ax in (('L', -0.25), ('R', 0.25)):
+        upper = make_part(f'upper_arm_{side}', [box(f'upper{side}', (0.09, 0.09, 0.28), (ax, 0, shoulder - 0.14), kurta, bevel=0.03)],
+                          (ax, 0, shoulder), parent=torso)
+        make_part(f'forearm_{side}', [
+            box(f'fore{side}', (0.085, 0.085, 0.24), (ax, 0, shoulder - 0.28 - 0.12), kurta, bevel=0.03),
+            box(f'hand{side}', (0.08, 0.08, 0.09), (ax, 0, shoulder - 0.28 - 0.28), skin, bevel=0.03),
+        ], (ax, 0, shoulder - 0.28), parent=upper)
     head_z = hip + 0.72
-    lathe('neck', [(0.0, hip + 0.58), (0.055, hip + 0.58), (0.055, hip + 0.66), (0.0, hip + 0.66)], skin, segments=12)
-    lathe('head', [(0.0, head_z - 0.11), (0.07, head_z - 0.1), (0.1, head_z - 0.03), (0.1, head_z + 0.05),
-                   (0.07, head_z + 0.1), (0.0, head_z + 0.11)], skin, segments=20)
-    lathe('beard', [(0.0, head_z - 0.17), (0.06, head_z - 0.15), (0.095, head_z - 0.06), (0.0, head_z - 0.06)],
-          beard, segments=16).location = (0, -0.03, 0)
-    lathe('turban', [(0.0, head_z + 0.02), (0.112, head_z + 0.0), (0.125, head_z + 0.07), (0.12, head_z + 0.14),
-                     (0.08, head_z + 0.19), (0.0, head_z + 0.2)], turban, segments=20)
-    export('trucker_sit.glb' if sitting else 'trucker.glb')
-
-
-def trucker_sit():
-    trucker(sitting=True)
+    make_part('head', [
+        lathe('neck', [(0.0, hip + 0.58), (0.055, hip + 0.58), (0.055, hip + 0.66), (0.0, hip + 0.66)], skin, segments=12),
+        lathe('face', [(0.0, head_z - 0.11), (0.07, head_z - 0.1), (0.1, head_z - 0.03), (0.1, head_z + 0.05),
+                       (0.07, head_z + 0.1), (0.0, head_z + 0.11)], skin, segments=20),
+        lathe('beard', [(0.0, head_z - 0.17), (0.06, head_z - 0.15), (0.095, head_z - 0.06), (0.0, head_z - 0.06)],
+              beard, segments=16),
+        lathe('turban', [(0.0, head_z + 0.02), (0.112, head_z + 0.0), (0.125, head_z + 0.07), (0.12, head_z + 0.14),
+                         (0.08, head_z + 0.19), (0.0, head_z + 0.2)], turban, segments=20),
+    ], (0, 0, hip + 0.6), parent=torso)
+    export_rig('trucker.glb')
 
 
 def truck():
@@ -254,7 +262,7 @@ def truck():
 
 
 PROPS = {f.__name__: f for f in (tandoor, patila, chai_glass, thali, gas_stove, gas_cylinder, milk_can, charpai,
-                                  paraat, handi, chulha, trucker, trucker_sit, truck)}
+                                  paraat, handi, chulha, trucker, truck)}
 
 if __name__ == '__main__':
     names = sys.argv[1:] or list(PROPS)

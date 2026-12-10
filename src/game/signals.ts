@@ -21,7 +21,10 @@ export type Signal =
   | 'order_complete'
   | 'thali_served'
   | 'fail'
+  | 'cleared'
+  | 'washed'
   // from the simulation tick
+  | 'chai_cold'
   | 'boiling'
   | 'spilled'
   | 'roti_ready'
@@ -82,6 +85,11 @@ export function signalsFor(before: KitchenState, after: KitchenState, target: Ta
       if (!leftover || leftover.dal === null) out.push('thali_served');
     }
   }
+
+  // dishes
+  const washed = after.dishes.thalis + after.dishes.glasses > before.dishes.thalis + before.dishes.glasses && target === 'sink';
+  if (washed) out.push('washed');
+  if (before.held === null && after.held?.kind === 'dirty') out.push('cleared');
 
   // picking up and putting down
   if (out.length === 0) {

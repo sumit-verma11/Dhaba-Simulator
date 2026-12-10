@@ -163,6 +163,20 @@ function Matka() {
   );
 }
 
+const TRAY_SPOTS = [[-0.06, -0.05], [0.06, -0.05], [0, 0.06], [-0.08, 0.05], [0.08, 0.05], [0, -0.1], [-0.11, -0.01], [0.11, -0.01]];
+
+/** Clean glasses on the tray; fewer as they go out to customers. */
+function GlassesOnTray() {
+  const clean = useGame((s) => s.kitchen.dishes.glasses);
+  return (
+    <>
+      {TRAY_SPOTS.slice(0, clean).map(([x, z], i) => (
+        <Model key={i} name="chai_glass" position={[x, 0.01, z]} />
+      ))}
+    </>
+  );
+}
+
 export function ChaiStation() {
   const plaster = usePbr('plaster', [2, 1], { tint: '#e8dcc4' });
   return (
@@ -227,9 +241,11 @@ export function ChaiStation() {
           <cylinderGeometry args={[0.16, 0.16, 0.01, 24]} />
           <meshStandardMaterial color={palette.steel} metalness={0.9} roughness={0.3} />
         </mesh>
-        {[[-0.06, -0.05], [0.06, -0.05], [0, 0.06], [-0.08, 0.05], [0.08, 0.05], [0, -0.1]].map(([x, z], i) => (
-          <Model key={i} name="chai_glass" position={[x, 0.01, z]} />
-        ))}
+        <GlassesOnTray />
+        <mesh position={[0, 0.06, 0]}>
+          <boxGeometry args={[0.36, 0.14, 0.36]} />
+          <meshBasicMaterial visible={false} />
+        </mesh>
       </Interactable>
     </group>
   );

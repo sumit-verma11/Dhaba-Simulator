@@ -86,6 +86,11 @@ function RecipeCard() {
         <li>Take a thali, pull rotis when golden (not black!)</li>
         <li>Tadka on the dal, then a katori on the thali</li>
       </ol>
+      <b>After they eat</b>
+      <ol>
+        <li>Clear the dirty dishes from the charpai</li>
+        <li>Scrub them in the tub by the east wall</li>
+      </ol>
       <p>R to hide</p>
     </div>
   );
@@ -105,6 +110,8 @@ function DayReport() {
           <tr><td>Left angry</td><td>{stats.angry}</td></tr>
           <tr><td>Earned today</td><td>₹{stats.earned.toLocaleString('en-IN')}</td></tr>
           <tr><td>Of which tips</td><td>₹{stats.tips.toLocaleString('en-IN')}</td></tr>
+          <tr><td>Spent on ingredients</td><td>−₹{stats.spent.toLocaleString('en-IN')}</td></tr>
+          <tr className="profit"><td>Profit today</td><td>{stats.earned - stats.spent < 0 ? '−' : ''}₹{Math.abs(stats.earned - stats.spent).toLocaleString('en-IN')}</td></tr>
           <tr><td>Cash in the galla</td><td>₹{report.cash.toLocaleString('en-IN')}</td></tr>
         </tbody>
       </table>

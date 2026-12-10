@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { WALK_SEC, seatCustomer } from '../src/game/customers';
 import {
+  CHAI_WARM_SEC,
   SEAT_COUNT,
+  STOCK,
   initialKitchen,
+  servedChaiQuality,
   interact,
   promptFor,
   stepKitchen,
@@ -57,7 +60,9 @@ describe('kitchen interactions', () => {
     expect(r.state.held).toBeNull();
     expect(r.state.diner.customers[0].phase).toBe('eating');
     const after = waitUntil(r.state, (x) => x.diner.stats.served === 1);
-    expect(after.cash).toBe(100 + 10 + 5); // full price + tip
+    // full price + tip, minus ingredients (patti 3, cheeni 1, adrak 2, doodh 8)
+    expect(after.cash).toBe(100 + 10 + 5 - 14);
+    expect(after.diner.stats.spent).toBe(14);
   });
 
   it('claps dough into the tandoor and serves roti with dal on a thali', () => {
@@ -103,5 +108,59 @@ describe('kitchen interactions', () => {
     expect(promptFor(s, 'seat0')).toBe('Wants 2 roti · dal · chai');
     expect(promptFor(s, 'seat1')).toBe('Empty charpai');
     expect(WALK_SEC).toBeGreaterThan(0);
+  });
+
+  it('charges for ingredients, dough and tadka', () => {
+    let s = initialKitchen(1000);
+    s = use(s, 'water', 'patila', 'leaves', 'patila', 'milk', 'patila', 'tadka');
+    expect(s.cash).toBe(1000 - 3 - 8 - 5);
+    s = use(s, 'dough', 'tandoor', 'tandoor', 'tandoor', 'tandoor');
+    expect(s.cash).toBe(1000 - 3 - 8 - 5 - 2);
+    expect(s.diner.stats.spent).toBe(18);
+  });
+
+  it('has a limited stock of clean glasses and thalis', () => {
+    let s = { ...initialKitchen(0), dishes: { thalis: 0, glasses: 1, sink: { thalis: 0, glasses: 0 } } };
+    expect(interact(s, 'thalis').message).toBe('No clean thalis! Wash some at the sink');
+    s = use(s, 'glasses');
+    expect(s.dishes.glasses).toBe(0);
+    s = use(s, 'glasses');
+    expect(s.dishes.glasses).toBe(1);
+    expect(STOCK.thalis).toBe(6);
+  });
+
+  it('leaves dirty dishes on the charpai, which must be cleared and washed', () => {
+    let s = withCustomer({ chai: 1, roti: 1, dal: 0 });
+    s = { ...s, held: { kind: 'chai', quality: 95, age: 0 }, dishes: { ...s.dishes, glasses: 7 } };
+    s = use(s, 'seat0');
+    s = { ...s, held: { kind: 'thali', roti: [90], dal: null }, dishes: { ...s.dishes, thalis: 5 } };
+    s = use(s, 'seat0');
+    s = waitUntil(s, (x) => x.diner.customers.length === 0);
+    expect(s.diner.dirty[0]).toEqual({ thalis: 1, glasses: 1 });
+    // nobody can sit there until it is cleared
+    const blocked = seatCustomer({ ...s.diner, nextArrivalMin: 1e9 }, { chai: 1, roti: 0, dal: 0 }, 1);
+    expect(blocked).toBeNull();
+    s = use(s, 'seat0');
+    expect(s.held).toEqual({ kind: 'dirty', thalis: 1, glasses: 1 });
+    s = use(s, 'sink');
+    expect(s.dishes.sink).toEqual({ thalis: 1, glasses: 1 });
+    s = use(s, 'sink', 'sink');
+    expect(s.dishes).toEqual({ thalis: 6, glasses: 8, sink: { thalis: 0, glasses: 0 } });
+    expect(interact(s, 'sink').message).toBe('Nothing to wash');
+  });
+
+  it('chai goes cold if it is not served quickly', () => {
+    expect(servedChaiQuality(100, CHAI_WARM_SEC)).toBe(100);
+    expect(servedChaiQuality(100, CHAI_WARM_SEC + 10)).toBe(90);
+    expect(servedChaiQuality(100, 999)).toBe(60);
+    let s: KitchenState = { ...initialKitchen(0), held: { kind: 'chai', quality: 100, age: 0 } };
+    let warned = false;
+    for (let i = 0; i < 350; i++) {
+      const r = stepKitchen(s, 0.1, 400);
+      if (r.events.some((e) => e.signal === 'chai_cold')) warned = true;
+      s = r.state;
+    }
+    expect(warned).toBe(true);
+    expect(s.held?.kind === 'chai' && s.held.age).toBeGreaterThan(CHAI_WARM_SEC);
   });
 });

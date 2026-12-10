@@ -24,9 +24,13 @@ import {
   type Tandoor,
 } from './roti';
 import { addTadka, dalStatus, freshDal, serveDal, startBatch, stepDal, type DalPot } from './dal';
+import ingredientsData from '../../content/ingredients.json';
 import {
+  collectDirty,
   deliver,
   describeOrder,
+  noDishes,
+  type Dishes,
   newDiner,
   remaining,
   stepDiner,
@@ -37,9 +41,10 @@ import {
 export type Held =
   | { kind: 'ingredient'; ing: Ingredient }
   | { kind: 'glass' }
-  | { kind: 'chai'; quality: number }
+  | { kind: 'chai'; quality: number; age: number } // age: seconds since poured
   | { kind: 'dough' }
-  | { kind: 'thali'; roti: number[]; dal: number | null };
+  | { kind: 'thali'; roti: number[]; dal: number | null }
+  | { kind: 'dirty'; thalis: number; glasses: number };
 
 export type Seat = `seat${number}`;
 export type Target =
@@ -52,6 +57,7 @@ export type Target =
   | 'tandoor'
   | 'dal_pot'
   | 'tadka'
+  | 'sink'
   | Seat;
 
 export type KitchenState = {
@@ -62,12 +68,17 @@ export type KitchenState = {
   diner: Diner;
   cash: number;
   clap: { scores: number[] } | null; // active roti-clapping minigame
+  dishes: { thalis: number; glasses: number; sink: Dishes }; // clean stock, and dirty ones waiting at the sink
 };
 
 export type InteractContext = { clapPhase: number };
 export type InteractResult = { state: KitchenState; message?: string };
 
 export const SEAT_COUNT = 4;
+export const COSTS = ingredientsData.costs;
+export const STOCK = ingredientsData.stock;
+export const CHAI_WARM_SEC = 30; // poured chai stays hot this long
+export const CHAI_COLD_PENALTY = 40; // most quality a cold chai can lose
 export const THALI_MAX_ROTI = 6;
 export const INGREDIENT_TARGETS: Ingredient[] = ['water', 'leaves', 'ginger', 'sugar', 'milk'];
 
@@ -79,7 +90,21 @@ export const initialKitchen = (cash: number, startMin = 360, seed = 1): KitchenS
   diner: newDiner(startMin, seed),
   cash,
   clap: null,
+  dishes: { thalis: STOCK.thalis, glasses: STOCK.glasses, sink: noDishes() },
 });
+
+/** Quality of a glass of chai after it has been sitting for `age` seconds. */
+export function servedChaiQuality(quality: number, age: number): number {
+  if (age <= CHAI_WARM_SEC) return quality;
+  return Math.max(0, quality - Math.min(CHAI_COLD_PENALTY, Math.round(age - CHAI_WARM_SEC)));
+}
+
+/** Takes money out of the galla and records it as today's spending. */
+function spend(s: KitchenState, amount: number): KitchenState {
+  if (amount <= 0) return s;
+  const stats = { ...s.diner.stats, spent: s.diner.stats.spent + amount };
+  return { ...s, cash: s.cash - amount, diner: { ...s.diner, stats } };
+}
 
 const isIngredient = (t: Target): t is Ingredient => (INGREDIENT_TARGETS as string[]).includes(t);
 export const seatIndex = (t: Target): number | null => (t.startsWith('seat') ? Number(t.slice(4)) : null);
@@ -98,7 +123,7 @@ export function interact(s: KitchenState, target: Target, ctx: InteractContext =
     if (scores.length < CLAPS_NEEDED) return { state: { ...s, clap: { scores } }, message: clapWord(score) };
     const flat = scores.reduce((a, b) => a + b, 0) / scores.length;
     const r = slapRoti(s.tandoor, flat);
-    return { state: { ...s, clap: null, held: null, tandoor: r.tandoor }, message: r.message };
+    return { state: spend({ ...s, clap: null, held: null, tandoor: r.tandoor }, COSTS.dough), message: r.message };
   }
 
   const held = s.held;
@@ -119,30 +144,56 @@ export function interact(s: KitchenState, target: Target, ctx: InteractContext =
     case 'patila': {
       if (held?.kind === 'ingredient') {
         const r = addIngredient(s.pan, held.ing);
-        return { state: r.ok ? { ...s, pan: r.pan, held: null } : s, message: r.message };
+        if (!r.ok) return { state: s, message: r.message };
+        return { state: spend({ ...s, pan: r.pan, held: null }, COSTS[held.ing]), message: r.message };
       }
       if (held?.kind === 'glass') {
         const r = pourCup(s.pan);
         if (!r) return { state: s, message: 'The chai is not ready yet' };
         return {
-          state: { ...s, pan: r.pan, held: { kind: 'chai', quality: r.quality } },
+          state: { ...s, pan: r.pan, held: { kind: 'chai', quality: r.quality, age: 0 } },
           message: `Poured a glass · ${qualityLabel(r.quality)}`,
         };
       }
       return { state: s, message: panStatus(s.pan) };
     }
     case 'glasses': {
-      if (!held) return { state: { ...s, held: { kind: 'glass' } }, message: 'Picked up a glass' };
-      if (held.kind === 'glass') return { state: { ...s, held: null }, message: 'Put the glass back' };
+      if (!held) {
+        if (s.dishes.glasses === 0) return { state: s, message: 'No clean glasses! Wash some at the sink' };
+        return { state: { ...s, held: { kind: 'glass' }, dishes: { ...s.dishes, glasses: s.dishes.glasses - 1 } }, message: 'Picked up a glass' };
+      }
+      if (held.kind === 'glass') return { state: { ...s, held: null, dishes: { ...s.dishes, glasses: s.dishes.glasses + 1 } }, message: 'Put the glass back' };
       return { state: s, message: 'Your hands are full' };
     }
     case 'thalis': {
-      if (!held) return { state: { ...s, held: { kind: 'thali', roti: [], dal: null } }, message: 'Picked up a thali' };
+      if (!held) {
+        if (s.dishes.thalis === 0) return { state: s, message: 'No clean thalis! Wash some at the sink' };
+        return { state: { ...s, held: { kind: 'thali', roti: [], dal: null }, dishes: { ...s.dishes, thalis: s.dishes.thalis - 1 } }, message: 'Picked up a thali' };
+      }
       if (held.kind === 'thali') {
         const wasted = held.roti.length + (held.dal !== null ? 1 : 0);
-        return { state: { ...s, held: null }, message: wasted ? 'Food thrown to the dogs. Bauji would not approve' : 'Put the thali back' };
+        if (!wasted) return { state: { ...s, held: null, dishes: { ...s.dishes, thalis: s.dishes.thalis + 1 } }, message: 'Put the thali back' };
+        const sink = { ...s.dishes.sink, thalis: s.dishes.sink.thalis + 1 };
+        return { state: { ...s, held: null, dishes: { ...s.dishes, sink } }, message: 'Food thrown to the dogs. Bauji would not approve' };
       }
       return { state: s, message: 'Your hands are full' };
+    }
+    case 'sink': {
+      if (held?.kind === 'dirty') {
+        const sink = { thalis: s.dishes.sink.thalis + held.thalis, glasses: s.dishes.sink.glasses + held.glasses };
+        return { state: { ...s, held: null, dishes: { ...s.dishes, sink } }, message: 'Dishes in the washing tub. Click to scrub them' };
+      }
+      if (held) return { state: s, message: 'Your hands are full' };
+      const { sink } = s.dishes;
+      if (sink.thalis > 0) {
+        const dishes = { ...s.dishes, thalis: s.dishes.thalis + 1, sink: { ...sink, thalis: sink.thalis - 1 } };
+        return { state: { ...s, dishes }, message: `Scrubbed a thali · ${sink.thalis - 1 + sink.glasses} left to wash` };
+      }
+      if (sink.glasses > 0) {
+        const dishes = { ...s.dishes, glasses: s.dishes.glasses + 1, sink: { ...sink, glasses: sink.glasses - 1 } };
+        return { state: { ...s, dishes }, message: `Rinsed a glass · ${sink.glasses - 1} left to wash` };
+      }
+      return { state: s, message: 'Nothing to wash' };
     }
     case 'dough': {
       if (!held) return { state: { ...s, held: { kind: 'dough' } }, message: 'Picked up a dough ball' };
@@ -176,7 +227,7 @@ export function interact(s: KitchenState, target: Target, ctx: InteractContext =
       }
       if (!held) {
         const r = startBatch(s.dal, s.cash);
-        if (r.ok) return { state: { ...s, dal: r.pot, cash: s.cash - r.cost }, message: r.message };
+        if (r.ok) return { state: spend({ ...s, dal: r.pot }, r.cost), message: r.message };
         return { state: s, message: dalStatus(s.dal) };
       }
       return { state: s, message: dalStatus(s.dal) };
@@ -184,7 +235,7 @@ export function interact(s: KitchenState, target: Target, ctx: InteractContext =
     case 'tadka': {
       if (held) return { state: s, message: 'Free your hands for the tadka' };
       const r = addTadka(s.dal);
-      return { state: r.ok ? { ...s, dal: r.pot } : s, message: r.message };
+      return { state: r.ok ? spend({ ...s, dal: r.pot }, COSTS.tadka) : s, message: r.message };
     }
   }
   return { state: s };
@@ -193,7 +244,7 @@ export function interact(s: KitchenState, target: Target, ctx: InteractContext =
 function serveSeat(s: KitchenState, seat: number): InteractResult {
   const held = s.held;
   if (held?.kind === 'chai') {
-    const r = deliver(s.diner, seat, { chai: held.quality });
+    const r = deliver(s.diner, seat, { chai: servedChaiQuality(held.quality, held.age) });
     if (!r.ok) return { state: s, message: r.message };
     return { state: { ...s, diner: r.diner, held: null }, message: r.message };
   }
@@ -207,6 +258,15 @@ function serveSeat(s: KitchenState, seat: number): InteractResult {
     return {
       state: { ...s, diner: r.diner, held: keep ? { kind: 'thali', roti: leftRoti, dal: leftDal } : null },
       message: r.message,
+    };
+  }
+  const pile = s.diner.dirty?.[seat];
+  if (pile && pile.thalis + pile.glasses > 0) {
+    if (held) return { state: s, message: 'Free your hands to clear the dirty dishes' };
+    const r = collectDirty(s.diner, seat);
+    return {
+      state: { ...s, diner: r.diner, held: { kind: 'dirty', ...r.dishes } },
+      message: 'Cleared the charpai. Take the dishes to the sink',
     };
   }
   const c = s.diner.customers.find((x) => x.seat === seat);
@@ -245,6 +305,13 @@ export function stepKitchen(s: KitchenState, dt: number, minutes: number): { sta
     if (now !== before[i] && now === 'burnt') events.push({ message: 'A roti is burning!', signal: 'roti_burnt' });
   });
 
+  let held = s.held;
+  if (held?.kind === 'chai') {
+    const age = held.age + dt;
+    if (held.age <= CHAI_WARM_SEC && age > CHAI_WARM_SEC) events.push({ message: 'The chai is getting cold!', signal: 'chai_cold' });
+    held = { ...held, age };
+  }
+
   const dal = stepDal(s.dal, dt);
   if (dal.done) events.push({ message: 'Fresh dal is ready. Add the tadka', signal: 'dal_ready' });
 
@@ -260,7 +327,7 @@ export function stepKitchen(s: KitchenState, dt: number, minutes: number): { sta
       events.push({ message: `Paid ₹${e.amount}${e.tip ? ` + ₹${e.tip} tip` : ''}`, signal: 'paid', amount: e.amount + e.tip });
     }
   }
-  return { state: { ...s, pan: pan.pan, tandoor, dal: dal.pot, diner: diner.diner, cash }, events };
+  return { state: { ...s, held, pan: pan.pan, tandoor, dal: dal.pot, diner: diner.diner, cash }, events };
 }
 
 /** The hint shown under the crosshair when looking at a target. */
@@ -269,6 +336,8 @@ export function promptFor(s: KitchenState, target: Target): string {
   const held = s.held;
   const seat = seatIndex(target);
   if (seat !== null) {
+    const pile = s.diner.dirty?.[seat];
+    if (pile && pile.thalis + pile.glasses > 0) return held ? 'Dirty dishes · free your hands' : `Click: clear ${describeDishes(pile)}`;
     const c = s.diner.customers.find((x) => x.seat === seat);
     if (!c) return 'Empty charpai';
     if (c.phase !== 'waiting') return c.phase === 'eating' ? 'Eating' : 'Trucker';
@@ -290,9 +359,17 @@ export function promptFor(s: KitchenState, target: Target): string {
       if (held?.kind === 'glass') return `Click: pour chai · ${panStatus(s.pan)}`;
       return panStatus(s.pan);
     case 'glasses':
-      return !held ? 'Click: take a glass' : held.kind === 'glass' ? 'Click: put glass back' : 'Glasses';
+      if (held?.kind === 'glass') return 'Click: put glass back';
+      return !held ? `Click: take a glass · ${s.dishes.glasses} clean` : `Glasses · ${s.dishes.glasses} clean`;
     case 'thalis':
-      return !held ? 'Click: take a thali' : held.kind === 'thali' ? 'Click: put thali back' : 'Thalis';
+      if (held?.kind === 'thali') return 'Click: put thali back';
+      return !held ? `Click: take a thali · ${s.dishes.thalis} clean` : `Thalis · ${s.dishes.thalis} clean`;
+    case 'sink': {
+      if (held?.kind === 'dirty') return 'Click: put the dishes in the tub';
+      const waiting = s.dishes.sink.thalis + s.dishes.sink.glasses;
+      if (held) return waiting ? `Washing tub · ${waiting} dirty` : 'Washing tub';
+      return waiting ? `Click: scrub · ${waiting} dirty` : 'Washing tub · empty';
+    }
     case 'dough':
       return !held ? 'Click: take a dough ball' : held.kind === 'dough' ? 'Click: put dough back' : 'Atta dough';
     case 'tandoor':
@@ -316,8 +393,12 @@ export function heldLabel(held: Held | null): string {
       return `Holding: ${label(held.ing)}`;
     case 'glass':
       return 'Holding: empty glass';
-    case 'chai':
-      return `Holding: chai (${qualityLabel(held.quality)})`;
+    case 'chai': {
+      const q = servedChaiQuality(held.quality, held.age);
+      return `Holding: chai (${qualityLabel(q)}${held.age > CHAI_WARM_SEC ? ', getting cold' : ''})`;
+    }
+    case 'dirty':
+      return `Holding: dirty ${describeDishes(held)}`;
     case 'dough':
       return 'Holding: dough ball';
     case 'thali': {
@@ -327,4 +408,11 @@ export function heldLabel(held: Held | null): string {
       return `Holding: thali${parts.length ? ` (${parts.join(', ')})` : ' (empty)'}`;
     }
   }
+}
+
+export function describeDishes(d: Dishes): string {
+  const parts = [];
+  if (d.thalis) parts.push(`${d.thalis} thali${d.thalis > 1 ? 's' : ''}`);
+  if (d.glasses) parts.push(`${d.glasses} glass${d.glasses > 1 ? 'es' : ''}`);
+  return parts.join(', ') || 'dishes';
 }

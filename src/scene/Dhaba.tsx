@@ -3,6 +3,9 @@ import { ChaiStation, Model } from './ChaiStation';
 import { Customers } from './Customers';
 import { SEATS } from './layout';
 import { RotiDalStation } from './RotiDalStation';
+import { DirtyDishes, WashingTub } from './Dishwashing';
+import { Signboard, StreetLamp } from './Signage';
+import { useGame } from '../game/store';
 import { Interactable } from './Interaction';
 import { usePbr } from './materials';
 import { palette } from './palette';
@@ -69,6 +72,18 @@ function Tree({ position }: { position: Vec3 }) {
   );
 }
 
+/** Clean thalis waiting on the counter; the stack shrinks as they are used. */
+function ThaliStack() {
+  const clean = useGame((s) => s.kitchen.dishes.thalis);
+  return (
+    <>
+      {Array.from({ length: clean }, (_, i) => (
+        <Model key={i} name="thali" position={[0, i * 0.03, 0]} />
+      ))}
+    </>
+  );
+}
+
 export function Dhaba() {
   const concrete = usePbr('concrete', [4, 3]);
   const brick = usePbr('brick', [5, 1]);
@@ -109,12 +124,17 @@ export function Dhaba() {
         <meshStandardMaterial color="#4a4a47" roughness={0.4} />
       </mesh>
       <Interactable target="thalis" position={[0.4, 1.04, 1.2]}>
-        {[0, 1, 2, 3, 4, 5].map((i) => (
-          <Model key={i} name="thali" position={[0, i * 0.03, 0]} />
-        ))}
+        <ThaliStack />
+        <mesh position={[0, 0.1, 0]}>
+          <boxGeometry args={[0.45, 0.25, 0.45]} />
+          <meshBasicMaterial visible={false} />
+        </mesh>
       </Interactable>
 
       <ChaiStation />
+      <WashingTub />
+      <DirtyDishes />
+      <StreetLamp position={[-11, 0, -24.5]} />
       <RotiDalStation />
 
       {/* corrugated tin roof on posts, sloping toward the highway */}
@@ -130,10 +150,7 @@ export function Dhaba() {
         <boxGeometry args={[6, 0.9, 0.08]} />
         <meshStandardMaterial color="#b81d24" roughness={0.6} />
       </mesh>
-      <mesh position={[0, 3.8, -6.25]}>
-        <boxGeometry args={[5.4, 0.5, 0.02]} />
-        <meshStandardMaterial color="#f4d03f" emissive="#f4d03f" emissiveIntensity={0.4} />
-      </mesh>
+      <Signboard />
 
       <TubeLight position={[-4, 2.95, -2]} />
       <TubeLight position={[4, 2.95, -2]} />

@@ -23,10 +23,11 @@ The full design lives in the "Dhaba Simulator — Game Design & Architecture Doc
 
 ## Game flow
 - `src/game/signals.ts` derives named signals from state changes; missions (`content/chapter1.json`) and sounds both listen to them.
+- Dishes: 6 thalis and 8 glasses (`content/ingredients.json`). Customers leave them dirty on the charpai, which blocks that seat until cleared; scrub them at the tub. Ingredient costs are in the same file and show as spending in the day report.
 - Saves: localStorage, at the start of each day and after every mission (`src/game/save.ts`).
 - Every customer arrives in a truck: drives in (12 s), parks in one of 6 bays, the driver walks to a charpai; after they leave the truck reverses out. Routes in `src/scene/layout.ts`.
 - Cinematic scenes are data (`content/scenes.json`): camera shots with captions and customers spawned on cue. `"player"` as a shot target hands the camera back. A mission's `scene` field plays one when it completes.
-- Model export: `gltf-transform optimize` must keep `--palette false --prune-attributes false` or recolourable materials and painted-art UVs are lost; materials that must stay separate need distinct properties.
+- Model export: `gltf-transform optimize` must keep `--palette false --prune-attributes false --join false --flatten false` or recolourable materials and painted-art UVs are lost; materials that must stay separate need distinct properties. The trucker is a jointed rig (hips, thigh/shin, torso, upper_arm/forearm, head) animated in code; `--flatten false` keeps its hierarchy.
 
 ## Rules
 1. Simulation runs in the store/systems, rendering only displays it. Game logic changes need a Vitest test.
@@ -43,4 +44,4 @@ The full design lives in the "Dhaba Simulator — Game Design & Architecture Doc
 ## URL helpers (dev/testing)
 - `?hour=18.5` starts the clock at 6:30 PM.
 - `?shot` skips the start screen and saves, and exposes `window.__game` (store) and `window.__sound` (for screenshots and e2e).
-- `?spawn=kitchen|tandoor|seating` picks the starting viewpoint.
+- `?spawn=kitchen|tandoor|seating|sink` picks the starting viewpoint.

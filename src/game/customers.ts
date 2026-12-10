@@ -23,9 +23,13 @@ export type Customer = {
   phaseSec: number; // seconds spent in the current phase
   mood: Mood | null;
   paid: number;
+  used: Dishes; // thalis and glasses they were served on, left behind when they go
 };
 
-export type DayStats = { served: number; angry: number; earned: number; tips: number };
+export type Dishes = { thalis: number; glasses: number };
+export const noDishes = (): Dishes => ({ thalis: 0, glasses: 0 });
+
+export type DayStats = { served: number; angry: number; earned: number; tips: number; spent: number };
 
 /** A customer's truck: drives in, parks in a bay, and drives off after they leave. */
 export type Truck = {
@@ -43,6 +47,7 @@ export type Diner = {
   seed: number;
   nextId: number;
   stats: DayStats;
+  dirty: Record<number, Dishes>; // dirty dishes left on each charpai (by seat)
 };
 
 export type DinerEvent =
@@ -65,7 +70,7 @@ export const PRICES: Record<Dish, number> = {
 };
 const TRUCKER = customersData.trucker;
 
-export const emptyStats = (): DayStats => ({ served: 0, angry: 0, earned: 0, tips: 0 });
+export const emptyStats = (): DayStats => ({ served: 0, angry: 0, earned: 0, tips: 0, spent: 0 });
 
 export const newDiner = (startMin: number, seed = 1): Diner => ({
   customers: [],
@@ -74,6 +79,7 @@ export const newDiner = (startMin: number, seed = 1): Diner => ({
   seed,
   nextId: 1,
   stats: emptyStats(),
+  dirty: {},
 });
 
 /** Deterministic random number in [0, 1) and the next seed (mulberry32). */
@@ -121,7 +127,11 @@ export type SeatOptions = { name?: string; bay?: number; look?: number };
  * starts driving in from the highway. Returns null when seats or bays are full.
  */
 export function seatCustomer(d: Diner, order: Order, seatCount: number, opts: SeatOptions = {}): { diner: Diner; customer: Customer } | null {
-  const taken = new Set(d.customers.filter((c) => c.phase !== 'gone').map((c) => c.seat));
+  // a charpai with dirty dishes on it is not free until someone clears it
+  const taken = new Set([
+    ...d.customers.filter((c) => c.phase !== 'gone').map((c) => c.seat),
+    ...Object.entries(d.dirty ?? {}).filter(([, v]) => v.thalis + v.glasses > 0).map(([k]) => Number(k)),
+  ]);
   const seat = Array.from({ length: seatCount }, (_, i) => i).find((i) => !taken.has(i));
   if (seat === undefined) return null;
   const usedBays = new Set(d.trucks.map((t) => t.bay));
@@ -143,6 +153,7 @@ export function seatCustomer(d: Diner, order: Order, seatCount: number, opts: Se
     phaseSec: 0,
     mood: null,
     paid: 0,
+    used: noDishes(),
   };
   const truck: Truck = { id: customer.id, bay, phase: 'arriving', t: 0, look: opts.look ?? customer.id };
   return {
@@ -236,6 +247,17 @@ export function stepDiner(d: Diner, dt: number, minutes: number, seatCount: numb
       }
     })
     ;
+  // customers who just stood up leave their dirty dishes on the charpai
+  let dirty = diner.dirty ?? {};
+  for (const c of customers) {
+    const before = diner.customers.find((x) => x.id === c.id);
+    if (c.phase === 'leaving' && before && before.phase !== 'leaving' && c.used.thalis + c.used.glasses > 0) {
+      const pile = dirty[c.seat] ?? noDishes();
+      dirty = { ...dirty, [c.seat]: { thalis: pile.thalis + c.used.thalis, glasses: pile.glasses + c.used.glasses } };
+    }
+  }
+  diner = { ...diner, dirty };
+
   // drivers who have walked back to their truck: the truck pulls out
   const goneIds = new Set(customers.filter((c) => c.phase === 'gone').map((c) => c.id));
   const leavingTrucks = diner.trucks.map((t) =>
@@ -302,13 +324,29 @@ export function deliver(d: Diner, seat: number, items: Delivery): {
 
   const left = { chai: c.order.chai - served.chai, roti: c.order.roti - served.roti, dal: c.order.dal - served.dal };
   const complete = orderSize(left) === 0;
+  const gotChai = served.chai > c.served.chai;
+  const gotThali = served.roti > c.served.roti || served.dal > c.served.dal;
+  // a thali that still carries leftovers stays in the player's hands
+  const thaliKept = (leftover.roti?.length ?? 0) > 0 || (leftover.dal ?? null) !== null;
+  const used = {
+    thalis: c.used.thalis + (gotThali && !thaliKept ? 1 : 0),
+    glasses: c.used.glasses + (gotChai ? 1 : 0),
+  };
   const updated: Customer = complete
-    ? { ...c, served, qualities, phase: 'eating', phaseSec: 0 }
-    : { ...c, served, qualities };
+    ? { ...c, served, qualities, used, phase: 'eating', phaseSec: 0 }
+    : { ...c, served, qualities, used };
   return {
     diner: { ...d, customers: d.customers.map((x) => (x.id === c.id ? updated : x)) },
     ok: true,
     message: complete ? 'Bas, perfect! They start eating' : `Still waiting for ${describeOrder(left)}`,
     leftover,
   };
+}
+
+/** Picks up every dirty dish on a charpai. */
+export function collectDirty(d: Diner, seat: number): { diner: Diner; dishes: Dishes } {
+  const pile = (d.dirty ?? {})[seat] ?? noDishes();
+  const dirty = { ...(d.dirty ?? {}) };
+  delete dirty[seat];
+  return { diner: { ...d, dirty }, dishes: pile };
 }

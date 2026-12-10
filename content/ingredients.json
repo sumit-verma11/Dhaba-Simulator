@@ -1,0 +1,16 @@
+{
+  "costs": {
+    "water": 0,
+    "leaves": 3,
+    "ginger": 2,
+    "sugar": 1,
+    "milk": 8,
+    "dough": 2,
+    "tadka": 5,
+    "dalBatch": 80
+  },
+  "stock": {
+    "thalis": 6,
+    "glasses": 8
+  }
+}

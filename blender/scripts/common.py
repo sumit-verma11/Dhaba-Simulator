@@ -142,6 +142,39 @@ def decal(name, width, height, location, rotation, mat):
     return obj
 
 
+def make_part(name, objs, pivot, parent=None):
+    """Joins objects into one named part whose origin sits at `pivot` (a joint), optionally parented."""
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in objs:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]
+    bpy.ops.object.convert(target='MESH')
+    if len(objs) > 1:
+        bpy.ops.object.join()
+    part = bpy.context.view_layer.objects.active
+    part.name = name
+    part.data.name = name
+    bpy.context.scene.cursor.location = pivot
+    bpy.ops.object.origin_set(type='ORIGIN_CURSOR')
+    if parent is not None:
+        part.parent = parent
+        part.matrix_parent_inverse = parent.matrix_world.inverted()
+    bpy.ops.object.select_all(action='DESELECT')
+    return part
+
+
+def export_rig(filename):
+    """Exports every object as-is, keeping names and the parent/child hierarchy (for animation)."""
+    os.makedirs(OUT_DIR, exist_ok=True)
+    bpy.ops.object.select_all(action='SELECT')
+    path = os.path.join(OUT_DIR, filename)
+    bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True,
+                              export_apply=True, export_yup=True)
+    names = sorted(o.name for o in bpy.context.scene.objects if o.type == 'MESH')
+    print(f'exported {filename}: parts {names}')
+    return path
+
+
 def export(filename):
     """Apply modifiers, join everything into one object and export a .glb."""
     os.makedirs(OUT_DIR, exist_ok=True)

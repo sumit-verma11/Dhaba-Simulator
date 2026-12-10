@@ -2,6 +2,7 @@ import { useMemo, useRef } from 'react';
 import { useFrame, type ThreeElements } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
+import { CuboidCollider, RigidBody, type RapierRigidBody } from '@react-three/rapier';
 import { useGame } from '../game/store';
 import { DEPART_SEC, DRIVE_SEC, type Truck } from '../game/customers';
 import { arrivalRoute, departureRoute, reverseRoute } from './layout';
@@ -40,8 +41,12 @@ export function TruckModel({ look, ...props }: { look: number } & ThreeElements[
 const tangent = new THREE.Vector3();
 
 /** One customer's truck following its route: in from the highway, parked, then out again. */
+const quat = new THREE.Quaternion();
+const yAxis = new THREE.Vector3(0, 1, 0);
+
 function ParkedTruck({ truck }: { truck: Truck }) {
   const ref = useRef<THREE.Group>(null);
+  const body = useRef<RapierRigidBody>(null);
   const routes = useMemo(
     () => ({ arrive: arrivalRoute(truck.bay), reverse: reverseRoute(truck.bay), depart: departureRoute(truck.bay) }),
     [truck.bay],
@@ -79,11 +84,22 @@ function ParkedTruck({ truck }: { truck: Truck }) {
     if (backwards) tangent.negate();
     g.position.set(pos.x, 0, pos.z);
     g.rotation.y = Math.atan2(tangent.x, tangent.z);
+    // the solid body follows the truck, so the player cannot walk through it
+    if (body.current) {
+      body.current.setNextKinematicTranslation({ x: pos.x, y: 1.6, z: pos.z });
+      quat.setFromAxisAngle(yAxis, g.rotation.y);
+      body.current.setNextKinematicRotation(quat);
+    }
   });
   return (
-    <group ref={ref}>
-      <TruckModel look={truck.look} />
-    </group>
+    <>
+      <group ref={ref}>
+        <TruckModel look={truck.look} />
+      </group>
+      <RigidBody ref={body} type="kinematicPosition" colliders={false} position={[0, -50, 0]}>
+        <CuboidCollider args={[1.25, 1.6, 3.75]} />
+      </RigidBody>
+    </>
   );
 }
 

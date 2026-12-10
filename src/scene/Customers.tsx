@@ -11,11 +11,19 @@ const base = import.meta.env.BASE_URL;
 const BALLU_TURBAN = '#ff6f00';
 const TURBANS = ['#e67e22', '#c0392b', '#f1c40f', '#8e44ad', '#16a085', '#d35400'];
 const KURTAS = ['#3d6fb6', '#6d4c41', '#2e7d32', '#455a64', '#7b1fa2', '#b0bec5'];
-const SIT_Y = 0.22;
+// Hip joint height in the model is 0.92 m; seated, the thighs rest on the charpai bed (0.68 m).
+const SIT_Y = -0.175;
+const SIT_INSET = 0.3; // metres from the charpai's centre line toward its front edge
 
-/** Loads a trucker model and recolours the turban and kurta for this customer. */
-function useTrucker(file: 'trucker' | 'trucker_sit', id: number) {
-  const { scene } = useGLTF(`${base}models/${file}.glb`);
+type Rig = Record<
+  'hips' | 'torso' | 'head' | 'thigh_L' | 'thigh_R' | 'shin_L' | 'shin_R' | 'upper_arm_L' | 'upper_arm_R' | 'forearm_L' | 'forearm_R',
+  THREE.Object3D
+>;
+const JOINTS: (keyof Rig)[] = ['hips', 'torso', 'head', 'thigh_L', 'thigh_R', 'shin_L', 'shin_R', 'upper_arm_L', 'upper_arm_R', 'forearm_L', 'forearm_R'];
+
+/** Loads the jointed trucker, recolours the turban and kurta, and returns the joints to animate. */
+function useTrucker(paint: number) {
+  const { scene } = useGLTF(`${base}models/trucker.glb`);
   return useMemo(() => {
     const c = scene.clone(true);
     c.traverse((o) => {
@@ -24,14 +32,57 @@ function useTrucker(file: 'trucker' | 'trucker_sit', id: number) {
       mesh.castShadow = true;
       const mats = (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).map((m) => {
         const mat = (m as THREE.MeshStandardMaterial).clone();
-        if (mat.name === 'turban') mat.color.set(id < 0 ? BALLU_TURBAN : TURBANS[id % TURBANS.length]);
-        if (mat.name === 'kurta') mat.color.set(id < 0 ? '#f5f5f5' : KURTAS[(id * 7) % KURTAS.length]);
+        if (mat.name === 'turban') mat.color.set(paint < 0 ? BALLU_TURBAN : TURBANS[paint % TURBANS.length]);
+        if (mat.name === 'kurta') mat.color.set(paint < 0 ? '#f5f5f5' : KURTAS[(paint * 7) % KURTAS.length]);
         return mat;
       });
       mesh.material = Array.isArray(mesh.material) ? mats : mats[0];
     });
-    return c;
-  }, [scene, id]);
+    const rig = Object.fromEntries(JOINTS.map((j) => [j, c.getObjectByName(j) ?? new THREE.Object3D()])) as Rig;
+    return { model: c, rig };
+  }, [scene, paint]);
+}
+
+/** Poses the rig for this frame. Rotations are about x; negative x swings a limb forward. */
+function pose(rig: Rig, kind: 'walk' | 'sit' | 'eat', t: number, seed: number, impatient: boolean, angry: boolean) {
+  for (const j of JOINTS) rig[j].rotation.set(0, 0, 0);
+  if (kind === 'walk') {
+    const w = t * (angry ? 10 : 7.5);
+    const swing = angry ? 0.65 : 0.5;
+    rig.thigh_L.rotation.x = Math.sin(w) * swing;
+    rig.thigh_R.rotation.x = -Math.sin(w) * swing;
+    rig.shin_L.rotation.x = 0.25 + 0.25 * Math.sin(w + Math.PI / 2);
+    rig.shin_R.rotation.x = 0.25 - 0.25 * Math.sin(w + Math.PI / 2);
+    rig.upper_arm_L.rotation.x = -Math.sin(w) * swing * 0.8;
+    rig.upper_arm_R.rotation.x = Math.sin(w) * swing * 0.8;
+    rig.forearm_L.rotation.x = -0.35;
+    rig.forearm_R.rotation.x = -0.35;
+    rig.torso.rotation.y = Math.sin(w) * 0.06;
+    return;
+  }
+  // seated on the charpai edge: thighs forward, shins hanging, hands on knees
+  rig.thigh_L.rotation.x = -Math.PI / 2;
+  rig.thigh_R.rotation.x = -Math.PI / 2;
+  rig.shin_L.rotation.x = Math.PI / 2;
+  rig.shin_R.rotation.x = Math.PI / 2;
+  rig.upper_arm_L.rotation.x = -0.55;
+  rig.upper_arm_R.rotation.x = -0.55;
+  rig.forearm_L.rotation.x = -0.75;
+  rig.forearm_R.rotation.x = -0.75;
+  rig.head.rotation.y = Math.sin(t * 0.45 + seed) * 0.45; // looking around
+  if (impatient) {
+    rig.thigh_R.rotation.x += Math.abs(Math.sin(t * 9)) * -0.08; // jiggling a knee
+    rig.head.rotation.y = Math.sin(t * 1.6 + seed) * 0.6; // looking for the waiter
+  }
+  if (kind === 'eat') {
+    // right hand to mouth and back, roughly every 1.6 seconds
+    const e = (t * 0.6 + seed) % 1;
+    const bite = Math.sin(Math.PI * Math.min(1, e / 0.6));
+    rig.upper_arm_R.rotation.x = -0.6 - 0.7 * bite;
+    rig.forearm_R.rotation.x = -0.8 - 1.4 * bite;
+    rig.head.rotation.y = 0;
+    rig.head.rotation.x = 0.15 * bite; // leaning into the food
+  }
 }
 
 function Bubble({ c }: { c: Customer }) {
@@ -57,8 +108,7 @@ function Bubble({ c }: { c: Customer }) {
 
 function CustomerFigure({ c }: { c: Customer }) {
   const paint = c.name ? -1 : c.id; // story characters get their own colours
-  const standing = useTrucker('trucker', paint);
-  const sitting = useTrucker('trucker_sit', paint);
+  const { model, rig } = useTrucker(paint);
   const group = useRef<THREE.Group>(null);
   const seat = SEATS[c.seat];
   const [sx, sz] = standSpot(seat);
@@ -70,33 +120,35 @@ function CustomerFigure({ c }: { c: Customer }) {
     if (!g) return;
     const live = useGame.getState().kitchen.diner.customers.find((x) => x.id === c.id);
     if (!live) return;
+    const t = clock.elapsedTime;
+    g.visible = live.phase !== 'driving'; // still in the cab while the truck parks
+    if (live.phase === 'driving') return;
     if (live.phase === 'waiting' || live.phase === 'eating') {
       // sit on the charpai edge, facing the highway
-      const ox = -Math.sin(seat.rot) * 0.2;
-      const oz = -Math.cos(seat.rot) * 0.2;
-      g.position.set(seat.x + ox, SIT_Y + (live.phase === 'eating' ? Math.sin(clock.elapsedTime * 4) * 0.01 : 0), seat.z + oz);
+      g.position.set(seat.x - Math.sin(seat.rot) * SIT_INSET, SIT_Y, seat.z - Math.cos(seat.rot) * SIT_INSET);
       g.rotation.y = seat.rot + Math.PI;
+      const impatient = live.phase === 'waiting' && live.patience / live.maxPatience < 0.3;
+      pose(rig, live.phase === 'eating' ? 'eat' : 'sit', t, live.id, impatient, false);
       return;
     }
-    // still in the cab while the truck parks
-    g.visible = live.phase !== 'driving';
-    if (live.phase === 'driving') return;
     // walking from the truck door to the charpai, or back to the truck
-    const t = Math.min(1, live.phaseSec / WALK_SEC);
+    const p = Math.min(1, live.phaseSec / WALK_SEC);
     const from: [number, number] = live.phase === 'arriving' ? [dx, dz] : [sx, sz];
     const to: [number, number] = live.phase === 'arriving' ? [sx, sz] : [dx, dz];
-    const x = from[0] + (to[0] - from[0]) * t;
-    const z = from[1] + (to[1] - from[1]) * t;
-    const onSlab = z > -6 ? FLOOR_Y : 0;
-    g.position.set(x, onSlab + Math.abs(Math.sin(clock.elapsedTime * 7)) * 0.04, z);
+    const x = from[0] + (to[0] - from[0]) * p;
+    const z = from[1] + (to[1] - from[1]) * p;
+    const floor = z > -6 ? FLOOR_Y : 0;
+    const angry = live.mood === 'angry';
+    g.position.set(x, floor + Math.abs(Math.sin(t * (angry ? 10 : 7.5))) * 0.035, z);
     g.rotation.y = Math.atan2(to[0] - from[0], to[1] - from[1]);
+    pose(rig, 'walk', t, live.id, false, angry);
   });
 
   return (
     <group ref={group}>
-      <primitive object={seated ? sitting : standing} />
+      <primitive object={model} />
       {c.phase !== 'driving' && (
-        <Html position={[0, seated ? 1.55 : 2.05, 0]} center distanceFactor={8} zIndexRange={[10, 0]}>
+        <Html position={[0, seated ? 1.75 : 2.05, 0]} center distanceFactor={8} zIndexRange={[10, 0]}>
           <Bubble c={c} />
         </Html>
       )}
@@ -125,4 +177,3 @@ export function Customers() {
 }
 
 useGLTF.preload(`${base}models/trucker.glb`);
-useGLTF.preload(`${base}models/trucker_sit.glb`);
