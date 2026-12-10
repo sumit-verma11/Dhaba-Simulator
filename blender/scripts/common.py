@@ -58,6 +58,7 @@ def lathe(name, profile, mat, segments=32, smooth=True):
     bmesh.ops.spin(bm, geom=verts + edges, cent=(0, 0, 0), axis=(0, 0, 1),
                    angle=math.tau, steps=segments, use_duplicate=False)
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)  # outward, whichever way the profile was drawn
     bm.to_mesh(mesh)
     bm.free()
     obj = _link(bpy.data.objects.new(name, mesh))
@@ -149,6 +150,8 @@ def make_part(name, objs, pivot, parent=None):
         o.select_set(True)
     bpy.context.view_layer.objects.active = objs[0]
     bpy.ops.object.convert(target='MESH')
+    # bake each piece's own scale and rotation so the joint pivots cleanly (children must not inherit a squash)
+    bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
     if len(objs) > 1:
         bpy.ops.object.join()
     part = bpy.context.view_layer.objects.active

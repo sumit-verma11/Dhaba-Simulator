@@ -38,6 +38,7 @@ The full design lives in the "Dhaba Simulator — Game Design & Architecture Doc
 - Economy (`src/game/economy.ts`): cost per serving from the content data; a test keeps every dish at a 30%+ margin. Shown on the phone's Menu tab.
 - Autosave every in-game hour; Continue resumes at that time with the day's takings.
 - Cinematic scenes are data (`content/scenes.json`): camera shots with captions and customers spawned on cue. `"player"` as a shot target hands the camera back. A mission's `scene` field plays one when it completes.
+- People (`blender/scripts/people.py`): one jointed rig for every character (limbs + face bones lid_L/R, brow_L/R, mouth) and optional `var_*` parts (hair styles, turban, cap, beard, moustache, glasses, belly, waistcoat, dupatta, jewellery, phone...). `src/scene/looks.ts` picks colours and parts per person from a seed; `src/scene/personMesh.ts` rebuilds each person as ONE skinned, vertex-coloured mesh (1 draw call). Bones must start at scale 1 (the optimiser puts quantisation scales on nodes). Poses, blinking, moods and head-tracking are in `src/scene/People.tsx`. `?lineup&spawn=lineup|closeup|portrait` shows everyone for review.
 - Model export: `gltf-transform optimize` must keep `--palette false --prune-attributes false --join false --flatten false` or recolourable materials and painted-art UVs are lost; materials that must stay separate need distinct properties. The trucker is a jointed rig (hips, thigh/shin, torso, upper_arm/forearm, head) animated in code; `--flatten false` keeps its hierarchy.
 
 ## Rules

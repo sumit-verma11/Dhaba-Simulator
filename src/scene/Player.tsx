@@ -28,6 +28,9 @@ const SPAWNS = {
   paratha: { at: [-6.0, 1.2, 2.3] as [number, number, number], look: [-7.3, 0.9, 2.3] as [number, number, number] },
   lassi: { at: [1.0, 1.2, -0.4] as [number, number, number], look: [1.6, 0.8, 1.3] as [number, number, number] },
   chotu: { at: [1.8, 1.4, -5.5] as [number, number, number], look: [5.5, 0.8, 0.8] as [number, number, number] },
+  lineup: { at: [0, 1.2, -10.2] as [number, number, number], look: [0, 1.05, -6] as [number, number, number] },
+  portrait: { at: [-0.75, 1.25, -6.75] as [number, number, number], look: [-0.75, 1.66, -6] as [number, number, number] },
+  closeup: { at: [-0.4, 1.4, -8.0] as [number, number, number], look: [-0.4, 1.35, -6] as [number, number, number] },
   parking: { at: [-3, 1.2, -12] as [number, number, number], look: [-10, 2.6, -24] as [number, number, number] },
 };
 const spawnKey = new URLSearchParams(globalThis.location?.search ?? '').get('spawn');

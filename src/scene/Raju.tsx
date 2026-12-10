@@ -7,6 +7,7 @@ import { RAJU } from '../game/pantry';
 import { Model } from './ChaiStation';
 import { HIGHWAY_Z } from './layout';
 import { pose, usePerson } from './People';
+import { RAJU_LOOK } from './looks';
 
 const base = import.meta.env.BASE_URL;
 const ARRIVE = RAJU.hour * 60; // he reaches the kitchen door at 7:00
@@ -27,7 +28,7 @@ export function RajuVisit() {
     });
     return c;
   }, [scene]);
-  const { model: raju, rig } = usePerson('trucker', { head: '#fafafa', top: '#fafafa' });
+  const { model: raju, rig } = usePerson('trucker', RAJU_LOOK);
   const group = useRef<THREE.Group>(null);
   const rider = useRef<THREE.Group>(null);
 

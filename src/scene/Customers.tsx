@@ -6,18 +6,11 @@ import { useGame } from '../game/store';
 import { QUEUE_WALK_SEC, TYPES, WALK_SEC, describeOrder, remaining, type Customer } from '../game/customers';
 import { Interactable } from './Interaction';
 import { FLOOR_Y, SEATS, doorSpot, queueSpot, standSpot } from './layout';
-import { pose, sitY, usePerson, type Paint, type PersonModel } from './People';
+import { lookAt, pose, sitY, usePerson, type Mood } from './People';
+import { BALLU, VLOGGER, kidLook, manLook, studentLook, truckerLook, womanLook, type Member } from './looks';
 
-const BALLU: Paint = { head: '#ff6f00', top: '#f5f5f5' };
-const TURBANS = ['#e67e22', '#c0392b', '#f1c40f', '#8e44ad', '#16a085', '#d35400'];
-const KURTAS = ['#3d6fb6', '#6d4c41', '#2e7d32', '#455a64', '#7b1fa2', '#b0bec5'];
-const SHIRTS = ['#e8e2d0', '#90caf9', '#c5e1a5', '#ffe082', '#b0bec5'];
-const SUITS = ['#c2185b', '#00897b', '#5e35b1', '#ef6c00', '#2e7d32'];
-const DUPATTAS = ['#ffb300', '#f48fb1', '#80deea', '#fff176', '#ce93d8'];
-const TEES = ['#1e88e5', '#43a047', '#e53935', '#fdd835', '#212121', '#8e24aa'];
 const SIT_INSET = 0.3; // metres from the charpai's centre line toward its front edge
-
-type Member = { model: PersonModel; scale: number; paint: Paint };
+const LOOK_RANGE = 4.5; // seated customers turn their heads to watch the player within this distance
 
 /** Who gets out of the vehicle: one trucker, a family of three, two students, or a guest. */
 function partyOf(c: Customer): Member[] {
@@ -25,25 +18,19 @@ function partyOf(c: Customer): Member[] {
   switch (c.kind) {
     case 'family':
       return [
-        { model: 'person_man', scale: 1, paint: { top: SHIRTS[p % SHIRTS.length] } },
-        { model: 'person_woman', scale: 0.96, paint: { top: SUITS[p % SUITS.length], head: DUPATTAS[(p * 3) % DUPATTAS.length] } },
-        { model: 'person_kid', scale: 0.66, paint: { top: TEES[(p * 5) % TEES.length] } },
+        { model: 'person_man', scale: 1, look: manLook(p) },
+        { model: 'person_woman', scale: 0.95, look: womanLook(p + 0.5) },
+        { model: 'person_kid', scale: 0.62, look: kidLook(p + 0.25) },
       ];
     case 'student':
       return [
-        { model: 'person_student', scale: 1, paint: { top: TEES[p % TEES.length], head: TEES[(p + 2) % TEES.length] } },
-        { model: 'person_student', scale: 0.97, paint: { top: TEES[(p + 3) % TEES.length], head: TEES[(p + 4) % TEES.length] } },
+        { model: 'person_student', scale: 1, look: studentLook(p) },
+        { model: 'person_student', scale: 0.97, look: studentLook(p + 0.37) },
       ];
     case 'vip':
-      return [{ model: 'person_woman', scale: 0.98, paint: { top: '#fafafa', head: '#ec407a' } }];
+      return [{ model: 'person_woman', scale: 0.98, look: VLOGGER }];
     default:
-      return [
-        {
-          model: 'trucker',
-          scale: 1,
-          paint: c.name ? BALLU : { head: TURBANS[p % TURBANS.length], top: KURTAS[(p * 7) % KURTAS.length] },
-        },
-      ];
+      return [{ model: 'trucker', scale: c.name ? 1.04 : 0.97 + (p % 5) * 0.02, look: c.name ? BALLU : truckerLook(p) }];
   }
 }
 
@@ -85,12 +72,12 @@ function Bubble({ c }: { c: Customer }) {
 }
 
 function MemberFigure({ c, member, index, count, bubble }: { c: Customer; member: Member; index: number; count: number; bubble?: RefObject<THREE.Group | null> }) {
-  const { model, rig } = usePerson(member.model, member.paint);
+  const { model, rig } = usePerson(member.model, member.look);
   const group = useRef<THREE.Group>(null);
   const [dx, dz] = doorSpot(c.bay, TYPES[c.kind]?.vehicle);
   const offset = (SEAT_OFFSETS[count] ?? SEAT_OFFSETS[1])[index] ?? 0;
 
-  useFrame(({ clock }) => {
+  useFrame(({ clock, camera }) => {
     const g = group.current;
     if (!g) return;
     const live = useGame.getState().kitchen.diner.customers.find((x) => x.id === c.id);
@@ -106,8 +93,9 @@ function MemberFigure({ c, member, index, count, bubble }: { c: Customer; member
       const [qx, qz] = queueSpot(live.queueSlot);
       g.position.set(qx + offset * 0.9, 0, qz);
       g.rotation.y = 0;
-      pose(rig, 'stand', t, live.id + index * 1.3, false, false);
-      if (live.patience / live.maxPatience < 0.35) rig.head.rotation.y = Math.sin(t * 2 + index) * 0.7; // looking around, fed up
+      const fedUp = live.patience / live.maxPatience < 0.35;
+      pose(rig, 'stand', t, live.id + index * 1.3, fedUp, false);
+      if (fedUp) rig.head.rotation.y = Math.sin(t * 2 + index) * 0.7; // looking around for a free charpai
       if (bubble?.current) bubble.current.position.set(qx, 2.05, qz);
       return;
     }
@@ -118,7 +106,13 @@ function MemberFigure({ c, member, index, count, bubble }: { c: Customer; member
       g.position.set(seat.x - Math.sin(seat.rot) * SIT_INSET + ax * offset, sitY(member.scale), seat.z - Math.cos(seat.rot) * SIT_INSET + az * offset);
       g.rotation.y = seat.rot + Math.PI;
       const impatient = live.phase === 'waiting' && live.patience / live.maxPatience < 0.3;
-      pose(rig, live.phase === 'eating' ? 'eat' : 'sit', t, live.id + index * 1.7, impatient, false);
+      // the first one orders out loud as they sit down; the others chat now and then
+      const ordering = live.phase === 'waiting' && live.phaseSec < 2.5 && index === 0;
+      const chatting = live.phase === 'waiting' && count > 1 && Math.sin(t * 0.7 + index * 2.1 + live.id) > 0.85;
+      const mood: Mood = impatient ? 'impatient' : ordering || chatting ? 'talking' : 'neutral';
+      pose(rig, live.phase === 'eating' ? 'eat' : 'sit', t, live.id + index * 1.7, impatient, false, live.phase === 'eating' ? 'neutral' : mood);
+      // waiting customers watch the player come over
+      if (live.phase === 'waiting' && camera.position.distanceTo(g.position) < LOOK_RANGE) lookAt(rig, g, camera.position, 0.85);
       if (bubble?.current) bubble.current.position.set(seat.x, 1.75, seat.z);
       return;
     }
@@ -138,7 +132,8 @@ function MemberFigure({ c, member, index, count, bubble }: { c: Customer; member
     const moving = p > 0 && p < 1;
     g.position.set(x, floor + (moving ? Math.abs(Math.sin(t * (angry ? 10 : 7.5))) * 0.035 : 0), z);
     g.rotation.y = heading;
-    pose(rig, moving ? 'walk' : live.kind === 'vip' ? 'film' : 'stand', t, live.id + index, false, angry);
+    const leavingMood: Mood = live.phase === 'leaving' ? (angry ? 'angry' : live.mood === 'happy' ? 'happy' : 'neutral') : 'neutral';
+    pose(rig, moving ? 'walk' : live.kind === 'vip' ? 'film' : 'stand', t, live.id + index, false, angry, leavingMood);
     if (bubble?.current && index === 0) bubble.current.position.set(x, floor + 2.05, z);
   });
 

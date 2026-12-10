@@ -7,6 +7,7 @@ import { Model } from './ChaiStation';
 import { SINK } from './Dishwashing';
 import { FLOOR_Y, SEATS } from './layout';
 import { pose, usePerson } from './People';
+import { CHOTU_LOOK } from './looks';
 
 const HOME: [number, number] = [5.4, 1.3];
 const AT_SINK: [number, number] = [SINK[0] - 0.85, SINK[2]];
@@ -42,7 +43,7 @@ function along(a: [number, number], b: [number, number], k: number): { p: [numbe
 }
 
 function ChotuFigure() {
-  const { model, rig } = usePerson('person_chotu', {});
+  const { model, rig } = usePerson('person_chotu', CHOTU_LOOK);
   const group = useRef<THREE.Group>(null);
   const stack = useRef<THREE.Group>(null);
 

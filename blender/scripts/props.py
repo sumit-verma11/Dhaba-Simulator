@@ -9,6 +9,7 @@ import sys
 import bpy
 
 from common import box, cylinder, export, lathe, material, reset, torus
+from people import person
 
 CLAY = dict(color='#a8573a', roughness=0.95)
 SOOT = dict(color='#2a1d16', roughness=1.0)
@@ -157,109 +158,6 @@ def chulha():
     for i, (x, y) in enumerate([(-0.05, -0.05), (0.06, 0.02), (0, 0.08)]):
         box(f'ember{i}', (0.08, 0.05, 0.04), (x, y, 0.06), ember)
     export('chulha.glb')
-
-
-def person(filename, style='trucker'):
-    """Stylised person with jointed parts the game animates:
-    hips -> thigh_L/R -> shin_L/R, torso -> upper_arm_L/R -> forearm_L/R, torso -> head.
-    Standing rest pose, facing -Y in Blender (+Z in the game). The material named 'kurta'
-    (top) and 'turban' (headwear, dupatta, cap or towel) are recoloured per customer.
-    Styles: trucker, man, woman, student, kid, chotu."""
-    from common import make_part, export_rig
-    skin = material('skin', {'woman': '#a87250', 'kid': '#a5704b', 'chotu': '#8d5c3a'}.get(style, '#9c6a45'), roughness=0.7)
-    top_colour = {'trucker': '#3d6fb6', 'man': '#e8e2d0', 'woman': '#c2185b', 'student': '#1e88e5', 'kid': '#fbc02d', 'chotu': '#f2efe6'}[style]
-    kurta = material('kurta', top_colour, roughness=0.85)
-    legs_colour = {'trucker': '#e9e4d8', 'man': '#3b3f4a', 'woman': '#f3e5f5', 'student': '#34495e', 'kid': '#5d4037', 'chotu': '#5d6d7e'}[style]
-    pajama = material('pajama', legs_colour, roughness=0.9)
-    turban = material('turban', {'trucker': '#e67e22', 'woman': '#ffb300', 'student': '#c62828', 'chotu': '#d32f2f'}.get(style, '#e67e22'), roughness=0.8)
-    hair = material('hair', '#1c1714', roughness=0.9)
-    shoe = material('shoe', '#2e2620' if style != 'chotu' else '#6d4c41', roughness=0.8)
-    hip, knee, shoulder = 0.92, 0.5, 1.47
-    hips = make_part('hips', [box('pelvis', (0.3, 0.18, 0.12), (0, 0, hip), pajama, bevel=0.03)], (0, 0, hip))
-    # tops: a kurta flares; a shirt or t-shirt is straight; a woman's kameez reaches the knee; Chotu wears a vest
-    hem = {'woman': hip - 0.45, 'trucker': hip - 0.3}.get(style, hip - 0.12)
-    flare = {'woman': 0.25, 'trucker': 0.24}.get(style, 0.2)
-    torso = make_part('torso', [
-        lathe('kurta_body', [(0.0, hem), (flare, hem), (0.2, hip + 0.1), (0.21, hip + 0.4),
-                              (0.19, hip + 0.55), (0.08, hip + 0.6), (0.0, hip + 0.6)], kurta, segments=20),
-    ], (0, 0, hip), parent=hips)
-    torso.scale = (1, 0.72, 1)
-    bpy.ops.object.select_all(action='DESELECT')
-    torso.select_set(True)
-    bpy.context.view_layer.objects.active = torso
-    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
-    bpy.ops.object.select_all(action='DESELECT')
-    if style == 'woman':
-        # dupatta: a scarf draped over both shoulders, hanging down the back
-        extra = [box('dupatta_back', (0.44, 0.03, 0.5), (0, 0.11, hip + 0.3), turban, bevel=0.01),
-                 torus('dupatta_neck', 0.13, 0.03, (0, 0, hip + 0.57), turban, segments=20)]
-        for o in extra:
-            o.parent = torso
-            o.matrix_parent_inverse = torso.matrix_world.inverted()
-    if style == 'chotu':
-        towel = box('towel', (0.1, 0.22, 0.03), (0.17, 0, hip + 0.56), turban, bevel=0.01)  # gamchha on the shoulder
-        towel.parent = torso
-        towel.matrix_parent_inverse = torso.matrix_world.inverted()
-    if style == 'student':
-        bag = box('backpack', (0.3, 0.14, 0.36), (0, 0.17, hip + 0.32), material('backpack', '#263238', roughness=0.9), bevel=0.04)
-        bag.parent = torso
-        bag.matrix_parent_inverse = torso.matrix_world.inverted()
-    for side, sx in (('L', -0.09), ('R', 0.09)):
-        thigh = make_part(f'thigh_{side}', [box(f'thigh{side}', (0.13, 0.13, hip - knee), (sx, 0, (hip + knee) / 2), pajama, bevel=0.03)],
-                          (sx, 0, hip), parent=hips)
-        shin_mat = skin if style == 'chotu' else pajama  # Chotu wears shorts
-        make_part(f'shin_{side}', [
-            box(f'shin{side}', (0.12, 0.12, knee - 0.07), (sx, 0, (knee + 0.07) / 2), shin_mat, bevel=0.03),
-            box(f'shoe{side}', (0.11, 0.22, 0.07), (sx, -0.04, 0.035), shoe, bevel=0.02),
-        ], (sx, 0, knee), parent=thigh)
-    short_sleeves = style in ('student', 'kid', 'chotu')
-    for side, ax in (('L', -0.25), ('R', 0.25)):
-        upper = make_part(f'upper_arm_{side}', [box(f'upper{side}', (0.09, 0.09, 0.28), (ax, 0, shoulder - 0.14), skin if style == 'chotu' else kurta, bevel=0.03)],
-                          (ax, 0, shoulder), parent=torso)
-        fore = [
-            box(f'fore{side}', (0.085, 0.085, 0.24), (ax, 0, shoulder - 0.28 - 0.12), skin if short_sleeves else kurta, bevel=0.03),
-            box(f'hand{side}', (0.08, 0.08, 0.09), (ax, 0, shoulder - 0.28 - 0.28), skin, bevel=0.03),
-        ]
-        if style == 'woman' and side == 'L':
-            fore.append(torus('bangles', 0.05, 0.012, (ax, 0, shoulder - 0.28 - 0.2), material('gold', '#e5b80b', roughness=0.3, metallic=0.9), segments=12))
-        make_part(f'forearm_{side}', fore, (ax, 0, shoulder - 0.28), parent=upper)
-    head_z = hip + 0.72
-    head = [
-        lathe('neck', [(0.0, hip + 0.58), (0.055, hip + 0.58), (0.055, hip + 0.66), (0.0, hip + 0.66)], skin, segments=12),
-        lathe('face', [(0.0, head_z - 0.11), (0.07, head_z - 0.1), (0.1, head_z - 0.03), (0.1, head_z + 0.05),
-                       (0.07, head_z + 0.1), (0.0, head_z + 0.11)], skin, segments=20),
-    ]
-    # a simple stylised face: eyes with pupils, brows, a nose and a mouth (facing -Y)
-    eye_white = material('eye_white', '#f4f1ea', roughness=0.4)
-    pupil = material('pupil', '#1a120c', roughness=0.3)
-    lips = material('lips', '#7a3b2e', roughness=0.7)
-    for ex in (-0.036, 0.036):
-        head.append(cylinder(f'eye{ex}', 0.015, 0.012, (ex, -0.094, head_z + 0.018), eye_white, segments=12, rotation=(math.pi / 2, 0, 0)))
-        head.append(cylinder(f'pupil{ex}', 0.008, 0.006, (ex, -0.1015, head_z + 0.016), pupil, segments=10, rotation=(math.pi / 2, 0, 0)))
-        head.append(box(f'brow{ex}', (0.034, 0.01, 0.009), (ex, -0.097, head_z + 0.045), hair if style != 'trucker' else material('beard', '#2b2420', roughness=1.0)))
-    head.append(box('nose', (0.02, 0.022, 0.032), (0, -0.104, head_z - 0.008), skin, bevel=0.006))
-    if style != 'trucker':
-        head.append(box('mouth', (0.034, 0.008, 0.007), (0, -0.097, head_z - 0.05), lips))
-    if style == 'trucker':
-        beard = material('beard', '#2b2420', roughness=1.0)
-        head.append(lathe('beard', [(0.0, head_z - 0.17), (0.06, head_z - 0.15), (0.095, head_z - 0.06), (0.0, head_z - 0.06)], beard, segments=16))
-        head.append(lathe('turban', [(0.0, head_z + 0.02), (0.112, head_z + 0.0), (0.125, head_z + 0.07), (0.12, head_z + 0.14),
-                                     (0.08, head_z + 0.19), (0.0, head_z + 0.2)], turban, segments=20))
-    else:
-        # hair cap over the back and top of the head
-        head.append(lathe('hair', [(0.0, head_z + 0.125), (0.075, head_z + 0.11), (0.105, head_z + 0.05), (0.104, head_z - 0.02), (0.0, head_z - 0.02)],
-                          hair, segments=20))
-        head[-1].location = (0, 0.012, 0)
-        if style == 'man':
-            head.append(box('moustache', (0.09, 0.02, 0.018), (0, -0.098, head_z - 0.045), hair, bevel=0.008))
-        if style == 'woman':
-            head.append(cylinder('braid', 0.03, 0.32, (0, 0.1, head_z - 0.2), hair, segments=10))
-            head.append(box('bindi', (0.014, 0.01, 0.014), (0, -0.1, head_z + 0.03), material('bindi', '#c62828', roughness=0.5)))
-        if style == 'student':
-            head.append(lathe('cap', [(0.0, head_z + 0.135), (0.08, head_z + 0.12), (0.108, head_z + 0.06), (0.0, head_z + 0.06)], turban, segments=20))
-            head.append(box('visor', (0.15, 0.1, 0.015), (0, -0.12, head_z + 0.065), turban))
-    make_part('head', head, (0, 0, hip + 0.6), parent=torso)
-    export_rig(filename)
 
 
 def trucker():

@@ -12,6 +12,9 @@ import { Interaction } from './Interaction';
 import { CinematicCamera } from './CinematicCamera';
 import { CustomerTrucks } from './Trucks';
 import { HeldItem } from './HeldItem';
+import { Lineup } from './Lineup';
+
+const LINEUP = new URLSearchParams(globalThis.location?.search ?? '').has('lineup');
 import { KEY_MAP, Player, SPAWN_POINT } from './Player';
 
 /** Advances the game simulation once per rendered frame. */
@@ -46,6 +49,7 @@ export function World() {
           </Physics>
           <Highway />
           <HeldItem />
+          {LINEUP && <Lineup />}
           <CinematicCamera />
           <GameLoop />
           <Interaction />

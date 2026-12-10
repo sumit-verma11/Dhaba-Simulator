@@ -6,6 +6,7 @@ import { CuboidCollider, RigidBody, type RapierRigidBody } from '@react-three/ra
 import { useGame } from '../game/store';
 import { sunElevation } from '../game/time';
 import { pose, usePerson } from './People';
+import { studentLook } from './looks';
 import { DEPART_SEC, DRIVE_SEC, type Truck, type VehicleKind } from '../game/customers';
 import { arrivalRoute, departureRoute, reverseRoute } from './layout';
 import { lookFor, sideTexture, tailboardTexture } from './truckArt';
@@ -72,21 +73,20 @@ export function VehicleModel({ kind, look }: { kind: VehicleKind; look: number }
   return kind === 'truck' ? <TruckModel look={look} /> : <SmallVehicle kind={kind} look={look} />;
 }
 
-const RIDER_TOPS = ['#1e88e5', '#43a047', '#e53935', '#fdd835', '#212121', '#8e24aa'];
 
 /** Two riders astride a motorbike (the second on the carrier), leaning slightly into the ride. */
 export function BikeRiders({ look, count = 2 }: { look: number; count?: number }) {
   return (
     <>
       {Array.from({ length: count }, (_, i) => (
-        <Rider key={i} position={[0, 0, i === 0 ? 0.05 : 0.5]} top={RIDER_TOPS[(look + i * 3) % RIDER_TOPS.length]} head={RIDER_TOPS[(look + i * 3 + 2) % RIDER_TOPS.length]} />
+        <Rider key={i} position={[0, 0, i === 0 ? 0.05 : 0.5]} seed={look + i * 0.37} />
       ))}
     </>
   );
 }
 
-function Rider({ position, top, head }: { position: [number, number, number]; top: string; head: string }) {
-  const { model, rig } = usePerson('person_student', { top, head });
+function Rider({ position, seed }: { position: [number, number, number]; seed: number }) {
+  const { model, rig } = usePerson('person_student', studentLook(seed));
   useFrame(({ clock }) => {
     pose(rig, 'sit', clock.elapsedTime, 2);
     // astride: thighs forward and apart, hands on the bars
