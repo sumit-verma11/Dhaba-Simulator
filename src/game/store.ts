@@ -21,6 +21,7 @@ import { CHOTU, newChotu } from './staff';
 import { clapPhase } from './roti';
 import { DEFAULT_SETTINGS, makeSave, readSave, writeSave, clearSave, type SaveGame, type Settings } from './save';
 import { signalsFor, type Signal } from './signals';
+import { laneObstacles, newTraffic, stepTraffic, type Traffic } from './traffic';
 import { DAY_START_MIN, advanceMinutes, isDayOver } from './time';
 
 export type Toast = { id: number; text: string };
@@ -56,6 +57,8 @@ export type GameState = {
   pendingCall: PhoneCall | null; // Bauji calls once the scene ends
   phoneOpen: boolean; // the supplier / staff / reviews phone is up
   ratingAtDawn: number;
+  traffic: Traffic; // background vehicles on the highway
+  driveTraffic: (realDeltaSec: number) => void;
   tick: (realDeltaSec: number) => void;
   setPlaying: (playing: boolean) => void;
   setFocus: (focus: Target | null) => void;
@@ -79,7 +82,8 @@ export const STARTING_CASH = 2000;
 
 const params = new URLSearchParams(globalThis.location?.search ?? '');
 const TEST_MODE = params.has('shot');
-const storage = typeof localStorage !== 'undefined' && !TEST_MODE ? localStorage : undefined;
+// tests run without saving unless they ask for it with ?save
+const storage = typeof localStorage !== 'undefined' && (!TEST_MODE || params.has('save')) ? localStorage : undefined;
 
 // Dev/test helper: ?hour=18.5 starts the game at 6:30 PM.
 function initialMinutes(): number {
@@ -108,7 +112,18 @@ export const useGame = create<GameState>((set, get) => {
   const save = () => {
     const s = get();
     const k = s.kitchen;
-    writeSave(storage, makeSave(s.day, k.cash, s.missions, { pantry: k.pantry, rep: k.rep, chotu: k.chotu.hired, settings: s.settings }));
+    writeSave(
+      storage,
+      makeSave(s.day, k.cash, s.missions, {
+        pantry: k.pantry,
+        rep: k.rep,
+        chotu: k.chotu.hired,
+        settings: s.settings,
+        minute: s.minutes,
+        stats: k.diner.stats,
+        ratingAtDawn: s.ratingAtDawn,
+      }),
+    );
   };
 
   /** Feeds signals to the missions; pays rewards, rings Bauji, opens the next chapter, saves. */
@@ -187,6 +202,14 @@ export const useGame = create<GameState>((set, get) => {
     pendingCall: null,
     phoneOpen: false,
     ratingAtDawn: firstKitchen.rep.rating,
+    traffic: newTraffic(),
+
+    driveTraffic: (dt) => {
+      const s = get();
+      // the highway keeps moving behind the start screen; otherwise it pauses with the game
+      if (s.started && (!s.playing || s.phoneOpen || s.report)) return;
+      set({ traffic: stepTraffic(s.traffic, dt, laneObstacles(s.kitchen.diner.trucks)) });
+    },
 
     tick: (dt) => {
       const s = get();
@@ -212,6 +235,8 @@ export const useGame = create<GameState>((set, get) => {
       if (s.cinematic) advanceScene(dt);
       const r = stepKitchen(get().kitchen, dt, minutes);
       set({ kitchen: r.state, minutes });
+      // autosave on the hour, so quitting mid-day loses at most an hour
+      if (Math.floor(minutes / 60) !== Math.floor(s.minutes / 60)) save();
       if (r.events.length === 0) return;
       set({ cue: { id: ++cueId, signals: r.events.map((e) => e.signal), ui: [] } });
       for (const e of r.events) if (e.message) get().say(e.message);
@@ -261,23 +286,27 @@ export const useGame = create<GameState>((set, get) => {
     continueGame: () => {
       const saved = get().savedGame;
       if (!saved) return get().newGame();
-      const missions = newDay(saved.missions);
-      const intro = chapterIntro(saved.missions);
+      const midDay = saved.minute !== undefined && saved.minute > DAY_START_MIN && !saved.missions.intro;
+      const missions = midDay ? saved.missions : newDay(saved.missions);
+      const intro = midDay ? null : chapterIntro(saved.missions);
+      const minutes = midDay ? saved.minute! : DAY_START_MIN;
       const kitchen = initialKitchen(saved.cash, DAY_START_MIN, saved.day, {
         pantry: saved.pantry,
         rep: saved.rep,
         chotu: newChotu(saved.chotu),
         rules: rulesFor(missions, saved.settings, saved.rep.rating),
       }, saved.day);
+      // resuming mid-day: the takings so far are kept; customers who were here have gone, dishes are washed
+      const resumed = midDay && saved.stats ? { ...kitchen, diner: { ...kitchen.diner, stats: saved.stats, nextArrivalMin: minutes + 5 } } : kitchen;
       set({
         started: true,
         day: saved.day,
-        minutes: DAY_START_MIN,
-        kitchen,
+        minutes,
+        kitchen: resumed,
         missions,
         settings: saved.settings,
         report: null,
-        ratingAtDawn: kitchen.rep.rating,
+        ratingAtDawn: midDay ? saved.ratingAtDawn ?? kitchen.rep.rating : kitchen.rep.rating,
         ...(intro ? { call: intro, cue: { id: ++cueId, signals: [], ui: ['ring'] } } : {}),
       });
     },

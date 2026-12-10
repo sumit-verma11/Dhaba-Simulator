@@ -31,7 +31,12 @@ The full design lives in the "Dhaba Simulator — Game Design & Architecture Doc
 - Customers (`content/customers.json`): trucker (truck), family of 3 (car, needs 2.5★), students (bike), vip (scene only). Orders only use dishes on the menu.
 - Paratha (`src/game/paratha.ts`): dough → aloo → belan (rhythm) → tawa → flip → ghee → thali → makkhan. Lassi (`src/game/lassi.ts`): matka ← dahi, sugar → churn (rhythm) → glass → malai. Rhythm minigames share `kitchen.clap` with a `kind`.
 - Chotu (`src/game/staff.ts`, `content/staff.json`): clears dirty charpais and scrubs dishes once hired; ₹1,000 advance, ₹150 a day.
-- Every customer arrives in a truck: drives in (12 s), parks in one of 6 bays, the driver walks to a charpai; after they leave the truck reverses out. Routes in `src/scene/layout.ts`.
+- Every customer arrives in a vehicle (truck, car or motorbike): drives in (12 s), parks in one of 8 bays, the party walks to a charpai; after they leave the vehicle reverses out. Routes in `src/scene/layout.ts`; plain world numbers in `src/game/geometry.ts`.
+- When every charpai is taken (or has dirty dishes), up to 3 parties stand in front and wait (patience drains at 60%); the first in line takes the next free charpai.
+- Highway traffic (`src/game/traffic.ts`) is simulated with the Intelligent Driver Model and brakes for customer vehicles turning in or pulling out.
+- Hot food: chai stays warm 30 s, food on a thali 45 s; after that quality drops 1 a second (chai up to 40, food up to 35).
+- Economy (`src/game/economy.ts`): cost per serving from the content data; a test keeps every dish at a 30%+ margin. Shown on the phone's Menu tab.
+- Autosave every in-game hour; Continue resumes at that time with the day's takings.
 - Cinematic scenes are data (`content/scenes.json`): camera shots with captions and customers spawned on cue. `"player"` as a shot target hands the camera back. A mission's `scene` field plays one when it completes.
 - Model export: `gltf-transform optimize` must keep `--palette false --prune-attributes false --join false --flatten false` or recolourable materials and painted-art UVs are lost; materials that must stay separate need distinct properties. The trucker is a jointed rig (hips, thigh/shin, torso, upper_arm/forearm, head) animated in code; `--flatten false` keeps its hierarchy.
 
@@ -56,4 +61,5 @@ The full design lives in the "Dhaba Simulator — Game Design & Architecture Doc
 - `?hour=18.5` starts the clock at 6:30 PM.
 - `?shot` skips the start screen and saves, and exposes `window.__game` (store) and `window.__sound` (for screenshots and e2e).
 - `?spawn=kitchen|tandoor|seating|sink|paratha|lassi|chotu|parking` picks the starting viewpoint.
+- `?save` lets a `?shot` test page use localStorage saves.
 - `?chapter=2` starts in Chapter 2 (paratha, lassi, families and students unlocked).

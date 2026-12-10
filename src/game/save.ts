@@ -3,6 +3,7 @@
 import type { MissionState } from './missions';
 import { newPantry, type Pantry } from './pantry';
 import { newReputation, type Reputation } from './reputation';
+import type { DayStats } from './customers';
 
 export const SAVE_KEY = 'highway-dhaba-save';
 export const SAVE_VERSION = 2;
@@ -19,12 +20,23 @@ export type SaveGame = {
   rep: Reputation;
   chotu: boolean; // hired
   settings: Settings;
+  minute?: number; // time of day to resume at (missing: start of the day)
+  stats?: DayStats; // today's takings so far
+  ratingAtDawn?: number; // for the day report's rating change
   savedAt: string; // ISO time
 };
 
 export type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
-export type SaveParts = { pantry?: Pantry; rep?: Reputation; chotu?: boolean; settings?: Settings };
+export type SaveParts = {
+  pantry?: Pantry;
+  rep?: Reputation;
+  chotu?: boolean;
+  settings?: Settings;
+  minute?: number;
+  stats?: DayStats;
+  ratingAtDawn?: number;
+};
 
 export function makeSave(day: number, cash: number, missions: MissionState, parts: SaveParts = {}, now = new Date()): SaveGame {
   return {
@@ -36,6 +48,9 @@ export function makeSave(day: number, cash: number, missions: MissionState, part
     rep: parts.rep ?? newReputation(),
     chotu: parts.chotu ?? false,
     settings: parts.settings ?? DEFAULT_SETTINGS,
+    ...(parts.minute !== undefined ? { minute: parts.minute } : {}),
+    ...(parts.stats ? { stats: parts.stats } : {}),
+    ...(parts.ratingAtDawn !== undefined ? { ratingAtDawn: parts.ratingAtDawn } : {}),
     savedAt: now.toISOString(),
   };
 }
@@ -61,6 +76,9 @@ export function parseSave(raw: string | null): SaveGame | null {
       rep,
       chotu: s.chotu === true,
       settings: { ...DEFAULT_SETTINGS, ...(s.settings ?? {}) },
+      ...(typeof s.minute === 'number' && Number.isFinite(s.minute) ? { minute: s.minute } : {}),
+      ...(s.stats && typeof s.stats.served === 'number' ? { stats: s.stats } : {}),
+      ...(typeof s.ratingAtDawn === 'number' ? { ratingAtDawn: s.ratingAtDawn } : {}),
       savedAt: s.savedAt ?? new Date(0).toISOString(),
     };
   } catch {

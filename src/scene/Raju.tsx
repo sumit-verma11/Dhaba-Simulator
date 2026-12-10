@@ -69,8 +69,9 @@ export function RajuVisit() {
   return (
     <group ref={group} visible={false}>
       <primitive object={bike} />
-      <Model name="milk_can" position={[-0.3, 0.55, 0.75]} scale={0.7} />
-      <Model name="milk_can" position={[0.3, 0.55, 0.75]} scale={0.7} />
+      {/* two big aluminium milk cans hung either side of the carrier */}
+      <Model name="milk_can" position={[-0.34, 0.25, 0.78]} scale={1.05} />
+      <Model name="milk_can" position={[0.34, 0.25, 0.78]} scale={1.05} />
       <group ref={rider}>
         <primitive object={raju} />
       </group>

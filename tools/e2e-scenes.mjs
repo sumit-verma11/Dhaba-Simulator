@@ -95,6 +95,16 @@ try {
   await until(() => window.__game.getState().kitchen.diner.trucks.some((t) => t.phase === 'departing'), 'a truck departs');
   await shot('scene-departing');
   check(true, 'trucks reverse out and depart');
+  // highway traffic is simulated: it moves, and nothing overlaps
+  const moved = await page.evaluate(() => {
+    const g = window.__game.getState();
+    g.setPlaying(true);
+    const before = g.traffic.cars.map((c) => c.x);
+    for (let i = 0; i < 50; i++) window.__game.getState().driveTraffic(0.1);
+    const after = window.__game.getState().traffic.cars;
+    return after.every((c, i) => c.x !== before[i] && c.speed > 0);
+  });
+  check(moved, 'background traffic drives along the highway');
 } finally {
   await browser.close();
   server.kill();

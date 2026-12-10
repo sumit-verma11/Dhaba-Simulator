@@ -154,6 +154,48 @@ function Contents({ held }: { held: Held }) {
   }
 }
 
+const SKIN = '#9c6a45';
+const SLEEVE = '#e8e2d0';
+
+/** The player's own hand and forearm: under a small item, or gripping the rim of a thali with the thumb on top. */
+function Hand({ wide }: { wide: boolean }) {
+  if (wide) {
+    return (
+      <group position={[0.2, -0.045, 0.06]} rotation={[0.35, 0, 0]}>
+        <mesh position={[0.012, -0.03, 0]}>
+          <boxGeometry args={[0.03, 0.07, 0.085]} />
+          <meshStandardMaterial color={SKIN} roughness={0.7} />
+        </mesh>
+        {/* thumb over the rim */}
+        <mesh position={[-0.012, 0.012, -0.01]}>
+          <boxGeometry args={[0.045, 0.016, 0.024]} />
+          <meshStandardMaterial color={SKIN} roughness={0.7} />
+        </mesh>
+        <mesh position={[0.05, -0.1, 0.13]} rotation={[0.7, 0, -0.35]}>
+          <boxGeometry args={[0.075, 0.075, 0.26]} />
+          <meshStandardMaterial color={SLEEVE} roughness={0.9} />
+        </mesh>
+      </group>
+    );
+  }
+  return (
+    <group position={[0.005, -0.075, 0.02]}>
+      <mesh>
+        <boxGeometry args={[0.075, 0.03, 0.085]} />
+        <meshStandardMaterial color={SKIN} roughness={0.7} />
+      </mesh>
+      <mesh position={[-0.042, 0.03, 0]}>
+        <boxGeometry args={[0.02, 0.06, 0.07]} />
+        <meshStandardMaterial color={SKIN} roughness={0.7} />
+      </mesh>
+      <mesh position={[0.03, -0.06, 0.16]} rotation={[0.55, 0, 0.15]}>
+        <boxGeometry args={[0.075, 0.075, 0.26]} />
+        <meshStandardMaterial color={SLEEVE} roughness={0.9} />
+      </mesh>
+    </group>
+  );
+}
+
 /** Whatever the player is holding, shown in the lower right of their view. */
 export function HeldItem() {
   const held = useGame((s) => s.kitchen.held);
@@ -175,6 +217,7 @@ export function HeldItem() {
   return (
     <group ref={group}>
       <Contents held={held} />
+      <Hand wide={held.kind === 'thali' || held.kind === 'dirty'} />
     </group>
   );
 }

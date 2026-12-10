@@ -4,6 +4,8 @@ import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { CuboidCollider, RigidBody, type RapierRigidBody } from '@react-three/rapier';
 import { useGame } from '../game/store';
+import { sunElevation } from '../game/time';
+import { pose, usePerson } from './People';
 import { DEPART_SEC, DRIVE_SEC, type Truck, type VehicleKind } from '../game/customers';
 import { arrivalRoute, departureRoute, reverseRoute } from './layout';
 import { lookFor, sideTexture, tailboardTexture } from './truckArt';
@@ -44,7 +46,7 @@ const CAR_COLOURS = ['#c62828', '#fafafa', '#1565c0', '#9e9e9e', '#2e7d32', '#21
 const BIKE_COLOURS = ['#1565c0', '#b71c1c', '#212121', '#6a1b9a', '#ef6c00'];
 
 /** A small car or a motorbike, recoloured by `look`. Faces +z. */
-function SmallVehicle({ kind, look }: { kind: 'car' | 'bike'; look: number }) {
+export function SmallVehicle({ kind, look }: { kind: 'car' | 'bike'; look: number }) {
   const { scene } = useGLTF(kind === 'car' ? CAR_URL : BIKE_URL);
   const model = useMemo(() => {
     const c = scene.clone(true);
@@ -63,6 +65,47 @@ function SmallVehicle({ kind, look }: { kind: 'car' | 'bike'; look: number }) {
     return c;
   }, [scene, kind, look]);
   return <primitive object={model} />;
+}
+
+/** Any vehicle model by kind. Faces +z. */
+export function VehicleModel({ kind, look }: { kind: VehicleKind; look: number }) {
+  return kind === 'truck' ? <TruckModel look={look} /> : <SmallVehicle kind={kind} look={look} />;
+}
+
+const RIDER_TOPS = ['#1e88e5', '#43a047', '#e53935', '#fdd835', '#212121', '#8e24aa'];
+
+/** Two riders astride a motorbike (the second on the carrier), leaning slightly into the ride. */
+export function BikeRiders({ look, count = 2 }: { look: number; count?: number }) {
+  return (
+    <>
+      {Array.from({ length: count }, (_, i) => (
+        <Rider key={i} position={[0, 0, i === 0 ? 0.05 : 0.5]} top={RIDER_TOPS[(look + i * 3) % RIDER_TOPS.length]} head={RIDER_TOPS[(look + i * 3 + 2) % RIDER_TOPS.length]} />
+      ))}
+    </>
+  );
+}
+
+function Rider({ position, top, head }: { position: [number, number, number]; top: string; head: string }) {
+  const { model, rig } = usePerson('person_student', { top, head });
+  useFrame(({ clock }) => {
+    pose(rig, 'sit', clock.elapsedTime, 2);
+    // astride: thighs forward and apart, hands on the bars
+    rig.thigh_L.rotation.z = 0.25;
+    rig.thigh_R.rotation.z = -0.25;
+    rig.shin_L.rotation.x = 1.2;
+    rig.shin_R.rotation.x = 1.2;
+    rig.upper_arm_L.rotation.x = -1.0;
+    rig.upper_arm_R.rotation.x = -1.0;
+    rig.forearm_L.rotation.x = -0.3;
+    rig.forearm_R.rotation.x = -0.3;
+    rig.torso.rotation.x = -0.15;
+    rig.head.rotation.y = 0;
+  });
+  return (
+    <group position={[position[0], 0.9 - 0.745 + position[1], position[2]]}>
+      <primitive object={model} />
+    </group>
+  );
 }
 
 const COLLIDERS: Record<VehicleKind, [number, number, number]> = {
@@ -128,12 +171,50 @@ function ParkedTruck({ truck }: { truck: Truck }) {
   return (
     <>
       <group ref={ref}>
-        {vehicle === 'truck' ? <TruckModel look={truck.look} /> : <SmallVehicle kind={vehicle} look={truck.look} />}
+        <VehicleModel kind={vehicle} look={truck.look} />
+        {vehicle === 'bike' && <RidersWhileMoving truck={truck} />}
+        <Headlights kind={vehicle} />
       </group>
       <RigidBody ref={body} type="kinematicPosition" colliders={false} position={[0, -50, 0]}>
         <CuboidCollider args={COLLIDERS[vehicle]} />
       </RigidBody>
     </>
+  );
+}
+
+/** Riders on a customer's bike while it rides in or away; parked, they are off at the charpai. */
+function RidersWhileMoving({ truck }: { truck: Truck }) {
+  const ref = useRef<THREE.Group>(null);
+  useFrame(() => {
+    const live = useGame.getState().kitchen.diner.trucks.find((t) => t.id === truck.id);
+    if (ref.current) ref.current.visible = !!live && live.phase !== 'parked';
+  });
+  return (
+    <group ref={ref}>
+      <BikeRiders look={truck.look} />
+    </group>
+  );
+}
+
+const NIGHT = -0.05; // sun elevation below which headlights are on
+
+/** Pools of headlight on the road ahead, shown after dark. Cheap fake light: no real lamps. */
+export function Headlights({ kind }: { kind: VehicleKind }) {
+  const ref = useRef<THREE.Group>(null);
+  useFrame(() => {
+    if (ref.current) ref.current.visible = sunElevation(useGame.getState().minutes) < NIGHT;
+  });
+  const front = kind === 'truck' ? 3.9 : kind === 'car' ? 2.0 : 0.8;
+  const beams = kind === 'bike' ? [0] : kind === 'car' ? [-0.55, 0.55] : [-0.85, 0.85];
+  return (
+    <group ref={ref} visible={false}>
+      {beams.map((x) => (
+        <mesh key={x} position={[x * 0.6, 0.03, front + 5]} rotation={[-Math.PI / 2, 0, 0]} scale={[1, 2.6, 1]}>
+          <circleGeometry args={[kind === 'bike' ? 1.1 : 1.6, 20]} />
+          <meshBasicMaterial color="#fff2b0" transparent opacity={0.4} blending={THREE.AdditiveBlending} depthWrite={false} />
+        </mesh>
+      ))}
+    </group>
   );
 }
 

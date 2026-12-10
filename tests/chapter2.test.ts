@@ -219,3 +219,19 @@ describe('saves', () => {
     expect(back.chotu).toBe(false);
   });
 });
+
+describe('mid-day saves', () => {
+  it('keep the time of day, the takings so far and the rating at dawn', () => {
+    const stats = { served: 7, angry: 1, earned: 420, tips: 30, spent: 210, wages: 0, spoiled: 0, byKind: { trucker: 7 } };
+    const save = makeSave(3, 2500, startMissions(CHAPTER_2), { minute: 14 * 60 + 5, stats, ratingAtDawn: 2.6 });
+    const back = parseSave(JSON.stringify(save))!;
+    expect(back.minute).toBe(845);
+    expect(back.stats?.earned).toBe(420);
+    expect(back.ratingAtDawn).toBe(2.6);
+  });
+
+  it('ignore a broken minute', () => {
+    const save = { ...makeSave(3, 2500, startMissions()), minute: 'noon' };
+    expect(parseSave(JSON.stringify(save))!.minute).toBeUndefined();
+  });
+});

@@ -17,7 +17,12 @@ import { KEY_MAP, Player, SPAWN_POINT } from './Player';
 /** Advances the game simulation once per rendered frame. */
 function GameLoop() {
   const tick = useGame((s) => s.tick);
-  useFrame((_, delta) => tick(Math.min(delta, 0.1)));
+  const driveTraffic = useGame((s) => s.driveTraffic);
+  useFrame((_, delta) => {
+    const dt = Math.min(delta, 0.1);
+    tick(dt);
+    driveTraffic(dt);
+  });
   return null;
 }
 

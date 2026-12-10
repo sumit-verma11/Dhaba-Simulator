@@ -107,7 +107,7 @@ try {
 
   await until(() => window.__game.getState().kitchen.diner.stats.served === 1, 'family paid');
   const k1 = await game(() => window.__game.getState().kitchen);
-  check(k1.diner.stats.earned >= 110, `family paid ₹${k1.diner.stats.earned} (₹110 menu + tip)`);
+  check(k1.diner.stats.earned >= 130, `family paid ₹${k1.diner.stats.earned} (₹130 menu + tip)`);
   check(k1.rep.reviews[0]?.kind === 'family' && k1.rep.reviews[0].stars === 5, `5-star family review: "${k1.rep.reviews[0]?.text}"`);
   check(k1.rep.rating > 2, `rating rose to ${k1.rep.rating.toFixed(2)}`);
   check(k1.pantry.stock.curd === 1 && k1.pantry.stock.aloo < 5, 'dahi and aloo came out of the pantry');
@@ -180,6 +180,30 @@ try {
   check(seated, 'a family, two students and a trucker are all seated');
   await seating.waitForTimeout(1500);
   await seating.screenshot({ path: 'screenshots/mixed-customers.png', timeout: 90000 }).catch(() => {});
+  // every charpai is taken (one has dirty dishes): the next party stands and waits
+  const queued = await seating.evaluate(() => {
+    window.__game.getState().spawnCustomer({ chai: 1, roti: 2, dal: 1 }, { kind: 'trucker', bay: 6, look: 4 });
+    for (let i = 0; i < 4000; i++) {
+      if (window.__game.getState().kitchen.diner.customers.some((c) => c.phase === 'queued')) return true;
+      window.__game.getState().tick(0.1);
+    }
+    return false;
+  });
+  check(queued, 'a fifth party waits standing for a charpai instead of being turned away');
+  await seating.waitForTimeout(1200);
+  await seating.screenshot({ path: 'screenshots/queue.png', timeout: 90000 }).catch(() => {});
+  const sat = await seating.evaluate(() => {
+    const g = window.__game.getState();
+    // clear the dirty charpai: the waiting trucker walks over and sits
+    g.use('seat3');
+    for (let i = 0; i < 400; i++) {
+      const c = window.__game.getState().kitchen.diner.customers.find((x) => x.bay === 6);
+      if (c?.phase === 'waiting') return c.seat;
+      window.__game.getState().tick(0.1);
+    }
+    return -1;
+  });
+  check(sat === 3, `once the charpai is cleared, the waiting party sits at it (charpai ${sat})`);
   await seating.close();
 
   // Chotu walking dishes over to the tub, seen from beside it

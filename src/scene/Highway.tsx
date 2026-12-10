@@ -5,11 +5,12 @@ import { usePbr } from './materials';
 import { palette } from './palette';
 
 import { HIGHWAY_Z } from './layout';
-import { TruckModel } from './Trucks';
+import { LANE_OFFSET } from '../game/geometry';
+import { BikeRiders, Headlights, VehicleModel } from './Trucks';
+import { useGame } from '../game/store';
 
 export { HIGHWAY_Z };
 const ROAD_LENGTH = 600;
-const LANE_OFFSET = 2;
 const DASH_COUNT = 100;
 
 function LaneDashes() {
@@ -32,42 +33,36 @@ function LaneDashes() {
   );
 }
 
-type TruckSpec = { color: string; lane: 1 | -1; speed: number; offset: number };
-
-const TRUCKS: TruckSpec[] = [
-  { color: palette.truckRed, lane: 1, speed: 14, offset: 280 },
-  { color: palette.truckBlue, lane: -1, speed: 12, offset: 120 },
-  { color: palette.truckYellow, lane: 1, speed: 16, offset: 60 },
-  { color: palette.truckBlue, lane: -1, speed: 11, offset: 380 },
-];
-
-/** Background traffic: trucks thundering past on the highway. */
-function Truck({ spec, look }: { spec: TruckSpec; look: number }) {
+/** One vehicle of background traffic, placed each frame from the traffic simulation. */
+function TrafficVehicle({ id }: { id: number }) {
   const ref = useRef<THREE.Group>(null);
-  useFrame(({ clock }) => {
-    if (!ref.current) return;
-    const travelled = (clock.elapsedTime * spec.speed + spec.offset) % ROAD_LENGTH;
-    const x = spec.lane === 1 ? -ROAD_LENGTH / 2 + travelled : ROAD_LENGTH / 2 - travelled;
-    ref.current.position.set(x, 0, HIGHWAY_Z + spec.lane * LANE_OFFSET);
-    ref.current.rotation.y = spec.lane === 1 ? Math.PI / 2 : -Math.PI / 2;
+  const car = useGame.getState().traffic.cars.find((c) => c.id === id)!;
+  useFrame(() => {
+    const c = useGame.getState().traffic.cars.find((x) => x.id === id);
+    if (!ref.current || !c) return;
+    ref.current.position.set(c.x, 0, HIGHWAY_Z + c.lane * LANE_OFFSET);
+    ref.current.rotation.y = c.lane === 1 ? Math.PI / 2 : -Math.PI / 2;
   });
   return (
     <group ref={ref}>
-      <TruckModel look={look} />
+      <VehicleModel kind={car.kind} look={car.look} />
+      {car.kind === 'bike' && <BikeRiders look={car.look} count={1} />}
+      <Headlights kind={car.kind} />
     </group>
   );
 }
 
 export function Highway() {
   const asphalt = usePbr('asphalt', [ROAD_LENGTH / 6, 1.5]);
+  const ids = useGame((s) => s.traffic.cars.map((c) => c.id).join(',')).split(',').map(Number);
   return (
     <group>
       <mesh position={[0, 0.01, HIGHWAY_Z]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow material={asphalt}>
         <planeGeometry args={[ROAD_LENGTH, 9]} />
       </mesh>
       <LaneDashes />
-      {TRUCKS.map((t, i) => (
-        <Truck key={i} spec={t} look={i + 2} />
+      {ids.map((id) => (
+        <TrafficVehicle key={id} id={id} />
       ))}
     </group>
   );

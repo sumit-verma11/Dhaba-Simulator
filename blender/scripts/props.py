@@ -229,6 +229,17 @@ def person(filename, style='trucker'):
         lathe('face', [(0.0, head_z - 0.11), (0.07, head_z - 0.1), (0.1, head_z - 0.03), (0.1, head_z + 0.05),
                        (0.07, head_z + 0.1), (0.0, head_z + 0.11)], skin, segments=20),
     ]
+    # a simple stylised face: eyes with pupils, brows, a nose and a mouth (facing -Y)
+    eye_white = material('eye_white', '#f4f1ea', roughness=0.4)
+    pupil = material('pupil', '#1a120c', roughness=0.3)
+    lips = material('lips', '#7a3b2e', roughness=0.7)
+    for ex in (-0.036, 0.036):
+        head.append(cylinder(f'eye{ex}', 0.015, 0.012, (ex, -0.094, head_z + 0.018), eye_white, segments=12, rotation=(math.pi / 2, 0, 0)))
+        head.append(cylinder(f'pupil{ex}', 0.008, 0.006, (ex, -0.1015, head_z + 0.016), pupil, segments=10, rotation=(math.pi / 2, 0, 0)))
+        head.append(box(f'brow{ex}', (0.034, 0.01, 0.009), (ex, -0.097, head_z + 0.045), hair if style != 'trucker' else material('beard', '#2b2420', roughness=1.0)))
+    head.append(box('nose', (0.02, 0.022, 0.032), (0, -0.104, head_z - 0.008), skin, bevel=0.006))
+    if style != 'trucker':
+        head.append(box('mouth', (0.034, 0.008, 0.007), (0, -0.097, head_z - 0.05), lips))
     if style == 'trucker':
         beard = material('beard', '#2b2420', roughness=1.0)
         head.append(lathe('beard', [(0.0, head_z - 0.17), (0.06, head_z - 0.15), (0.095, head_z - 0.06), (0.0, head_z - 0.06)], beard, segments=16))

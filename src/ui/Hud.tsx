@@ -315,7 +315,7 @@ export function Hud() {
           <button type="button" onClick={play}>
             Resume
           </button>
-          <p className="hint">Progress is saved at the start of each day and after every mission.</p>
+          <p className="hint">Progress is saved every in-game hour, at the start of each day and after every mission.</p>
         </div>
       )}
     </>

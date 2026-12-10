@@ -4,8 +4,8 @@ import * as THREE from 'three';
 export type SeatSpot = { x: number; z: number; rot: number };
 
 export const FLOOR_Y = 0.2;
-export const HIGHWAY_Z = -30;
-export const LANE_IN_Z = HIGHWAY_Z + 2; // lane heading +x (toward the dhaba's entrance side)
+import { BAYS, BAY_Z, HIGHWAY_Z, LANE_IN_Z } from '../game/geometry';
+export { BAYS, BAY_Z, HIGHWAY_Z, LANE_IN_Z };
 
 // Charpais in the serving area, in seat-index order (matches SEAT_COUNT in game/kitchen.ts).
 export const SEATS: SeatSpot[] = [
@@ -15,9 +15,6 @@ export const SEATS: SeatSpot[] = [
   { x: 5.8, z: -1, rot: Math.PI / 2 },
 ];
 
-// Parking bays (matches BAY_COUNT in game/customers.ts). Trucks park nose-in, facing the dhaba (+z).
-export const BAY_Z = -17;
-export const BAYS: number[] = [-21, -14, -7, 7, 14, 21, -28, 28];
 
 /** Where the driver climbs down: the right-hand (driver's) side of the cab, which is -x for a vehicle facing +z. */
 export function doorSpot(bay: number, vehicle: 'truck' | 'car' | 'bike' = 'truck'): [number, number] {
