@@ -11,7 +11,7 @@ import { powerOn } from '../game/weather';
 import { hasPower } from '../game/estate';
 import { brownLabel } from '../game/curry';
 import { omeletteSide } from '../game/omelette';
-import { Model } from './ChaiStation';
+import { Model, useModelMaterial } from './ChaiStation';
 import { Interactable } from './Interaction';
 import { ROOF_SECTIONS, ROOF_SLOPE, ROOF_Y, ROOF_Z } from './layout';
 
@@ -113,7 +113,7 @@ export function GeneratorShed() {
   const owned = useGame((s) => s.kitchen.estate.generator.owned);
   const cans = useGame((s) => Math.ceil(s.kitchen.pantry.stock.diesel / 10));
   const body = useRef<THREE.Group>(null);
-  const lamp = useRef<THREE.MeshStandardMaterial>(null);
+  const lamp = useModelMaterial('generator', 'gen_lamp');
   useFrame(({ clock }) => {
     const running = useGame.getState().kitchen.estate.generator.running;
     if (body.current) {
@@ -121,7 +121,7 @@ export function GeneratorShed() {
       const t = clock.elapsedTime * 60;
       body.current.position.set(running ? Math.sin(t) * 0.003 : 0, running ? Math.abs(Math.sin(t * 1.3)) * 0.003 : 0, running ? Math.cos(t * 0.7) * 0.002 : 0);
     }
-    if (lamp.current) lamp.current.emissiveIntensity = running ? 3 : 0;
+    lamp.emissiveIntensity = running ? 3 : 0;
   });
   return (
     <group position={GEN as unknown as [number, number, number]}>
@@ -134,10 +134,6 @@ export function GeneratorShed() {
         <Interactable target="generator" position={[0, 0.1, 0]}>
           <group ref={body} rotation={[0, Math.PI / 2, 0]}>
             <Model name="generator" />
-            <mesh position={[0.25, 0.55, -0.29]}>
-              <sphereGeometry args={[0.012, 8, 6]} />
-              <meshStandardMaterial ref={lamp} color="#3a1" emissive="#5f3" emissiveIntensity={0} />
-            </mesh>
             <Exhaust />
           </group>
           <mesh position={[0, 0.4, 0]}>
@@ -181,62 +177,33 @@ export function Fridge() {
 const COUNTER_Y = 1.04;
 const CZ = 1.2;
 
-/** What is in the curry handi: oil and onions going from pale to golden to black, then red curry. */
+/** What is in the curry handi: sliced onions frying from pale to golden to black, then red chicken curry. */
 function HandiContents() {
-  const ref = useRef<THREE.Mesh>(null);
-  const mat = useRef<THREE.MeshStandardMaterial>(null);
   const stage = useGame((s) => s.kitchen.handi.stage);
-  useFrame(() => {
-    const h = useGame.getState().kitchen.handi;
-    if (!mat.current || !ref.current) return;
-    ref.current.visible = h.stage !== 'empty';
-    if (h.stage === 'bhuna') {
-      const c = { raw: '#e8dcc8', soft: '#d6b07a', golden: '#a86a2a', dark: '#5e3417', black: '#1f140c' }[brownLabel(h.brown)];
-      mat.current.color.set(c);
-      ref.current.position.y = 0.06;
-    } else {
-      mat.current.color.set('#8e2d12'); // rich red-brown curry
-      ref.current.position.y = h.stage === 'ready' ? 0.06 + 0.12 * (h.servings / 5) : 0.17;
-    }
-  });
-  return (
-    <mesh ref={ref} position={[0, 0.06, 0]} visible={stage !== 'empty'}>
-      <cylinderGeometry args={[0.2, 0.2, 0.012, 28]} />
-      <meshStandardMaterial ref={mat} color="#e8dcc8" roughness={0.35} />
-    </mesh>
-  );
+  const brown = useGame((s) => brownLabel(s.kitchen.handi.brown));
+  const servings = useGame((s) => s.kitchen.handi.servings);
+  if (stage === 'empty') return null;
+  if (stage === 'bhuna') {
+    const c = { raw: '#e8dcc8', soft: '#d6b07a', golden: '#a86a2a', dark: '#5e3417', black: '#1f140c' }[brown];
+    return <Model name="kitchen" node="onions" position={[0, 0.055, 0]} look={{ color: c, roughness: 0.4 }} />;
+  }
+  const y = stage === 'ready' ? 0.06 + 0.12 * (servings / 5) : 0.17;
+  return <Model name="kitchen" node="curry" position={[0, y, 0]} />;
 }
 
-/** Two eggs (or whisked yellow froth) in the steel bowl. */
+/** Cracked eggs in the steel bowl (or the whisked froth), with the chopped pyaaz-mirch on top. */
 function BowlContents() {
   const bowl = useGame((s) => s.kitchen.bowl);
   return (
     <group>
       {bowl.whisk !== null ? (
-        <mesh position={[0, 0.045, 0]}>
-          <cylinderGeometry args={[0.085, 0.085, 0.01, 20]} />
-          <meshStandardMaterial color={bowl.whisk > 0.7 ? '#f7d15a' : '#e8b93a'} roughness={0.5} />
-        </mesh>
+        <Model name="kitchen" node="whisked" position={[0, 0.04, 0]} look={{ color: bowl.whisk > 0.7 ? '#f7d15a' : '#e8b93a' }} />
       ) : (
         Array.from({ length: bowl.eggs }, (_, i) => (
-          <group key={i} position={[i * 0.05 - 0.025, 0.03, 0]}>
-            <mesh>
-              <sphereGeometry args={[0.028, 12, 8]} />
-              <meshStandardMaterial color="#f7f3e8" roughness={0.3} />
-            </mesh>
-            <mesh position={[0, 0.012, 0]}>
-              <sphereGeometry args={[0.014, 10, 8]} />
-              <meshStandardMaterial color="#f0a91c" roughness={0.3} />
-            </mesh>
-          </group>
+          <Model key={i} name="kitchen" node="egg_cracked" position={[i * 0.04 - 0.02, 0.012 + i * 0.004, 0]} rotation={[0, i * 2.1, 0]} />
         ))
       )}
-      {bowl.masala && bowl.whisk === null && (
-        <mesh position={[0.02, 0.05, 0.02]}>
-          <sphereGeometry args={[0.02, 8, 6]} />
-          <meshStandardMaterial color="#d9c5d6" roughness={0.6} />
-        </mesh>
-      )}
+      {bowl.masala && bowl.whisk === null && <Model name="kitchen" node="masala_pile" position={[0.02, 0.02, 0.02]} />}
     </group>
   );
 }
@@ -245,21 +212,12 @@ function BowlContents() {
 function OmeletteOnTawa() {
   const t = useGame((s) => s.kitchen.andaTawa);
   if (!t) return null;
-  const top = t.up; // what we see is the side facing up
-  const colour = { raw: '#f6d24a', set: '#f2c64a', golden: '#d99a2b', brown: '#9c5a1c', burnt: '#2a1a10' }[omeletteSide(top)];
+  const side = omeletteSide(t.up); // what we see is the side facing up
+  const colour = { raw: '#f6d24a', set: '#f2c64a', golden: '#d99a2b', brown: '#9c5a1c', burnt: '#2a1a10' }[side];
   return (
-    <group position={[0, 0.055, 0]}>
-      <mesh scale={[1, 0.25, 1]}>
-        <sphereGeometry args={[0.13, 20, 10]} />
-        <meshStandardMaterial color={colour} roughness={omeletteSide(top) === 'raw' ? 0.15 : 0.55} />
-      </mesh>
-      {t.batter.masala &&
-        [0, 1, 2, 3, 4, 5].map((i) => (
-          <mesh key={i} position={[Math.cos(i * 1.1) * 0.07, 0.03, Math.sin(i * 1.1) * 0.07]}>
-            <boxGeometry args={[0.012, 0.006, 0.012]} />
-            <meshStandardMaterial color={i % 2 ? '#3f8f2a' : '#e9d2e0'} />
-          </mesh>
-        ))}
+    <group position={[0, 0.05, 0]}>
+      <Model name="kitchen" node="omelette" look={{ color: colour, roughness: side === 'raw' ? 0.15 : 0.55 }} />
+      {t.batter.masala && <Model name="kitchen" node="omelette_masala" />}
     </group>
   );
 }

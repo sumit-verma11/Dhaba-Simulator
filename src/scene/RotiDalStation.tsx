@@ -4,7 +4,6 @@ import { useGame } from '../game/store';
 import { rotiState } from '../game/roti';
 import { Model } from './ChaiStation';
 import { Interactable } from './Interaction';
-import { palette } from './palette';
 
 const base = import.meta.env.BASE_URL;
 const TANDOOR: [number, number, number] = [3, 0.2, 4];
@@ -19,10 +18,10 @@ function TandoorRotis() {
       {rotis.map((r, i) => {
         const a = (i / 4) * Math.PI * 2 + 0.4;
         return (
-          <mesh key={i} position={[Math.cos(a) * 0.33, 0, Math.sin(a) * 0.33]} rotation={[0, -a + Math.PI / 2, 0]}>
-            <circleGeometry args={[0.11, 16]} />
-            <meshStandardMaterial color={ROTI_COLOR[rotiState(r.doneness)]} roughness={0.9} side={2} />
-          </mesh>
+          // the roti faces up in Blender: stand it on the tandoor wall facing the centre
+          <group key={i} position={[Math.cos(a) * 0.33, 0, Math.sin(a) * 0.33]} rotation={[0, -a - Math.PI / 2, 0]}>
+            <Model name="kitchen" node="roti" rotation={[Math.PI / 2 + 0.12, 0, 0]} look={{ color: ROTI_COLOR[rotiState(r.doneness)] }} />
+          </group>
         );
       })}
     </group>
@@ -34,13 +33,8 @@ function DalSurface() {
   if (dal.servings === 0 && dal.cookingSec === 0) return null;
   return (
     <group position={[0, 0.25 - (1 - dal.servings / 10) * 0.12, 0]}>
-      {dal.tadka && (
-        // red chilli-and-ghee tadka swirl on top
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.006, 0]}>
-          <ringGeometry args={[0.05, 0.13, 20]} />
-          <meshStandardMaterial color="#c0392b" roughness={0.3} transparent opacity={0.7} />
-        </mesh>
-      )}
+      {/* red chilli ghee pooling on top, with jeera and two dried chillies */}
+      {dal.tadka && <Model name="kitchen" node="tadka_swirl" position={[0, 0.002, 0]} />}
     </group>
   );
 }
@@ -59,11 +53,9 @@ export function RotiDalStation() {
       </Interactable>
 
       {/* dough: paraat on a low wooden table beside the tandoor */}
-      <RigidBody type="fixed" colliders="cuboid" position={[4.5, 0.2, 4.3]}>
-        <mesh position={[0, 0.35, 0]} castShadow receiveShadow>
-          <boxGeometry args={[0.9, 0.7, 0.7]} />
-          <meshStandardMaterial color={palette.wood} roughness={0.8} />
-        </mesh>
+      <RigidBody type="fixed" colliders={false} position={[4.5, 0.2, 4.3]}>
+        <CuboidCollider args={[0.46, 0.35, 0.36]} position={[0, 0.35, 0]} />
+        <Model name="kitchen" node="dough_table" />
       </RigidBody>
       <Interactable target="dough" position={[4.5, 0.9, 4.3]}>
         <Model name="paraat" />
@@ -84,22 +76,10 @@ export function RotiDalStation() {
 
       {/* tadka: ghee tin and an iron ladle on a stool next to the chulha */}
       <Interactable target="tadka" position={[0.35, 0.2, 4.7]}>
-        <mesh position={[0, 0.2, 0]} castShadow>
-          <boxGeometry args={[0.35, 0.4, 0.35]} />
-          <meshStandardMaterial color={palette.wood} roughness={0.8} />
-        </mesh>
-        <mesh position={[-0.07, 0.48, 0]} castShadow>
-          <cylinderGeometry args={[0.07, 0.07, 0.16, 16]} />
-          <meshStandardMaterial color="#e5b80b" metalness={0.6} roughness={0.35} />
-        </mesh>
-        <mesh position={[0.08, 0.43, 0.02]} rotation={[0, 0, 0.3]} castShadow>
-          <cylinderGeometry args={[0.012, 0.012, 0.3, 8]} />
-          <meshStandardMaterial color="#3b3632" metalness={0.8} roughness={0.5} />
-        </mesh>
-        <mesh position={[0.13, 0.33, 0.02]} castShadow>
-          <sphereGeometry args={[0.045, 12, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2]} />
-          <meshStandardMaterial color="#3b3632" metalness={0.8} roughness={0.5} side={2} />
-        </mesh>
+        {/* a cane mooda with the ghee tin and the iron karchi laid across it */}
+        <Model name="kitchen" node="mooda" />
+        <Model name="kitchen" node="ghee_tin" position={[-0.07, 0.45, 0]} />
+        <Model name="kitchen" node="karchi" position={[0.0, 0.45, 0.07]} rotation={[0, -0.5, 0]} />
       </Interactable>
     </group>
   );

@@ -1,14 +1,12 @@
 import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
-import { RigidBody } from '@react-three/rapier';
+import { CuboidCollider, RigidBody } from '@react-three/rapier';
 import * as THREE from 'three';
 import { useGame } from '../game/store';
 import { sideState, type SideState } from '../game/paratha';
 import { Model } from './ChaiStation';
 import { Interactable } from './Interaction';
-import { usePbr } from './materials';
-import { palette } from './palette';
 
 const base = import.meta.env.BASE_URL;
 
@@ -44,15 +42,10 @@ function TawaParathas() {
     <group position={[0, 0.18, 0]}>
       {tawa.parathas.map((p, i) => (
         <group key={i} position={[0, 0.004 + i * 0.012, tawa.parathas.length > 1 ? (i - 0.5) * 0.12 : 0]}>
-          <mesh rotation={[-Math.PI / 2, 0, i]} castShadow>
-            <circleGeometry args={[0.1, 20]} />
-            <meshStandardMaterial color={SIDE_COLOUR[sideState(p.up)]} roughness={p.ghee ? 0.25 : 0.85} metalness={p.ghee ? 0.15 : 0} />
-          </mesh>
+          <Model name="kitchen" node="paratha" rotation={[0, i, 0]}
+            look={{ color: SIDE_COLOUR[sideState(p.up)], roughness: p.ghee ? 0.25 : 0.85, metalness: p.ghee ? 0.15 : 0 }} />
           {/* the underside peeks out as a rim when it is darker than the top */}
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.002, 0]}>
-            <ringGeometry args={[0.095, 0.104, 20]} />
-            <meshStandardMaterial color={SIDE_COLOUR[sideState(p.down)]} roughness={0.9} side={THREE.DoubleSide} />
-          </mesh>
+          <Model name="kitchen" node="paratha_rim" look={{ color: SIDE_COLOUR[sideState(p.down)] }} />
         </group>
       ))}
       <mesh ref={smoke} visible={false}>
@@ -64,32 +57,21 @@ function TawaParathas() {
   );
 }
 
-/** A cloth thrown over the counter until Bauji teaches parathas. */
+/** A gamchha thrown over the paratha things until Bauji teaches parathas. */
 function Cover() {
-  return (
-    <mesh position={[X, TOP + 0.12, 2.45]} castShadow>
-      <boxGeometry args={[0.75, 0.24, 2.4]} />
-      <meshStandardMaterial color="#8d6e63" roughness={1} />
-    </mesh>
-  );
+  return <Model name="kitchen" node="cover_cloth" position={[X, TOP, 2.45]} />;
 }
 
 export function ParathaStation() {
   const open = useGame((s) => s.kitchen.rules.menu.includes('paratha'));
   const aloo = useGame((s) => s.kitchen.pantry.stock.aloo);
-  const plaster = usePbr('plaster', [0.6, 1.2], { tint: '#ead9b8' });
   return (
     <group>
-      {/* counter along the west wall */}
-      <RigidBody type="fixed" colliders="cuboid">
-        <mesh position={[X, 0.2 + (TOP - 0.2) / 2, 2.5]} castShadow receiveShadow material={plaster}>
-          <boxGeometry args={[0.8, TOP - 0.2, 2.6]} />
-        </mesh>
+      {/* counter along the west wall (Blender; its open bays face the kitchen, +x) */}
+      <Model name="kitchen" node="paratha_counter" position={[X, 0.2, 2.5]} rotation={[0, -Math.PI / 2, 0]} />
+      <RigidBody type="fixed" colliders={false}>
+        <CuboidCollider args={[0.42, (TOP - 0.2) / 2 + 0.015, 1.33]} position={[X, 0.2 + (TOP - 0.2) / 2 + 0.015, 2.5]} />
       </RigidBody>
-      <mesh position={[X, TOP - 0.01, 2.5]} receiveShadow>
-        <boxGeometry args={[0.85, 0.03, 2.65]} />
-        <meshStandardMaterial color="#5b5b58" roughness={0.35} />
-      </mesh>
 
       {!open && <Cover />}
       {open && (
@@ -98,16 +80,8 @@ export function ParathaStation() {
             <Model name="paraat" scale={0.8} />
           </Interactable>
           <Interactable target="aloo" position={PARATHA_SPOTS.aloo}>
-            <mesh position={[0, 0.05, 0]} castShadow>
-              <cylinderGeometry args={[0.16, 0.11, 0.1, 24, 1, true]} />
-              <meshStandardMaterial color="#cfd3d6" metalness={1} roughness={0.25} side={THREE.DoubleSide} />
-            </mesh>
-            {aloo > 0 && (
-              <mesh position={[0, 0.07, 0]} scale={[1, 0.35, 1]}>
-                <sphereGeometry args={[0.13, 16, 10]} />
-                <meshStandardMaterial color="#d9a531" roughness={0.95} />
-              </mesh>
-            )}
+            <Model name="kitchen" node="aloo_bowl" />
+            {aloo > 0 && <Model name="kitchen" node="aloo_filling" scale={[0.95, 0.4 + 0.6 * Math.min(1, aloo / 5), 0.95]} />}
           </Interactable>
           <Interactable target="belan" position={PARATHA_SPOTS.belan}>
             <Model name="chakla" />
@@ -117,24 +91,10 @@ export function ParathaStation() {
             <TawaParathas />
           </Interactable>
           <Interactable target="ghee" position={PARATHA_SPOTS.ghee}>
-            <mesh position={[0, 0.07, 0]} castShadow>
-              <cylinderGeometry args={[0.065, 0.065, 0.14, 18]} />
-              <meshStandardMaterial color="#e5b80b" metalness={0.6} roughness={0.35} />
-            </mesh>
-            <mesh position={[0, 0.145, 0]}>
-              <cylinderGeometry args={[0.055, 0.055, 0.01, 18]} />
-              <meshStandardMaterial color="#f7d774" roughness={0.3} />
-            </mesh>
+            <Model name="kitchen" node="ghee_tin" />
           </Interactable>
           <Interactable target="makkhan" position={PARATHA_SPOTS.makkhan}>
-            <mesh position={[0, 0.03, 0]} castShadow>
-              <cylinderGeometry args={[0.08, 0.06, 0.06, 18]} />
-              <meshStandardMaterial color={palette.clay} roughness={0.95} />
-            </mesh>
-            <mesh position={[0, 0.07, 0]} scale={[1, 0.6, 1]}>
-              <sphereGeometry args={[0.06, 14, 10]} />
-              <meshStandardMaterial color="#fbf6e6" roughness={0.6} />
-            </mesh>
+            <Model name="kitchen" node="makkhan_pot" />
           </Interactable>
         </>
       )}

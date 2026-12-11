@@ -26,7 +26,7 @@ RECIPE_VERSION = 4  # bump to re-bake every texture
 TILE = {
     'brick': 1.84, 'plaster': 2.0, 'plaster_pink': 2.0, 'concrete': 3.0, 'tin_old': 2.0, 'tin_new': 2.0,
     'wood': 1.2, 'wood_painted': 1.2, 'kadappa': 1.5, 'tile': 0.9, 'bark': 1.0, 'cement': 2.0,
-    'brick_raw': 1.84, 'signboard': 2.0, 'asphalt': 4.0, 'dirt': 4.0,
+    'brick_raw': 1.84, 'signboard': 2.0, 'asphalt': 4.0, 'dirt': 4.0, 'clay': 0.6, 'gamchha': 0.6,
 }
 METALLIC = {'tin_old': 0.55, 'tin_new': 0.9}
 
@@ -323,12 +323,47 @@ def _signboard(g):
     return col, rough, height, 0.3
 
 
+def _clay(g):
+    """Fired terracotta: warm orange-red with throwing rings, mineral specks, soot and water stains."""
+    u, v = g.uv()
+    rings = g.math('SINE', g.math('MULTIPLY', g.math('ADD', v, g.math('MULTIPLY', g.noise(3, 2, 0.5), 0.02)), 260.0))
+    big = g.noise(4, 5, 0.55)
+    col = g.mix(g.ramp(big, [(0.3, 0.0), (0.7, 1.0)]), '#b5603c', '#8e4428')
+    speck = g.ramp(g.voronoi(180, 3, out='Distance'), [(0.0, 1.0), (0.06, 0.0)])
+    col = g.mix(g.math('MULTIPLY', speck, 0.6), col, '#e2b48a')
+    soot = g.ramp(g.noise(3, 6, 0.6, seed=5), [(0.55, 0.0), (0.75, 0.7)])
+    col = g.mix(soot, col, '#3a2a22')
+    damp = g.ramp(g.noise(6, 4, 0.5, seed=8), [(0.6, 0.0), (0.7, 0.4)])
+    col = g.mix(damp, col, '#6e3a24')
+    height = g.math('ADD', g.math('MULTIPLY', rings, 0.15), g.math('MULTIPLY', g.noise(90, 6, 0.6), 0.4))
+    return col, 0.92, height, 0.4
+
+
+def _gamchha(g):
+    """A red-and-white checked cotton gamchha: woven threads, checks, a faded wash."""
+    u, v = g.uv()
+    su = g.math('FRACT', g.math('MULTIPLY', u, 12.0))
+    sv = g.math('FRACT', g.math('MULTIPLY', v, 12.0))
+    bu = g.ramp(su, [(0.0, 1.0), (0.42, 1.0), (0.44, 0.0), (0.92, 0.0), (0.94, 1.0)])
+    bv = g.ramp(sv, [(0.0, 1.0), (0.42, 1.0), (0.44, 0.0), (0.92, 0.0), (0.94, 1.0)])
+    red = g.math('MAXIMUM', bu, bv)
+    both = g.math('MULTIPLY', bu, bv)
+    col = g.mix(red, '#efe6d6', '#b3262a')
+    col = g.mix(both, col, '#7d1418')
+    weave = g.math('MULTIPLY', g.math('SINE', g.math('MULTIPLY', u, 1400.0)), g.math('SINE', g.math('MULTIPLY', v, 1400.0)))
+    col = g.mix(g.math('MULTIPLY', g.math('ADD', weave, 1.0), 0.08), col, '#4a3a30')
+    fade = g.ramp(g.noise(3, 4, 0.5, seed=3), [(0.4, 0.0), (0.8, 0.3)])
+    col = g.mix(fade, col, '#d8c8b0')
+    height = g.math('ADD', g.math('MULTIPLY', weave, 0.5), 0.5)
+    return col, 0.95, height, 0.15
+
+
 RECIPES = {
     'brick': _brick, 'brick_raw': lambda g: _brick(g, raw=True), 'plaster': _plaster,
     'plaster_pink': lambda g: _plaster(g, '#e8b7a3', '#c99582'), 'concrete': _concrete, 'cement': _cement,
     'tin_old': _tin, 'tin_new': lambda g: _tin(g, new=True), 'wood': _wood,
     'wood_painted': lambda g: _wood(g, painted=True), 'kadappa': _kadappa, 'tile': _tile, 'bark': _bark,
-    'signboard': _signboard,
+    'signboard': _signboard, 'clay': _clay, 'gamchha': _gamchha,
 }
 
 

@@ -58,6 +58,12 @@ def generator():
     cylinder('exhaust', 0.015, 0.06, (0.02, -0.2, 0.47), black, segments=8, rotation=(0, math.pi / 2, 0))
     # control panel: two dials, a switch, two sockets
     box('panel', (0.2, 0.012, 0.14), (0.17, -W / 2 + 0.03, 0.47), panel)
+    # 'running' indicator: a green lens in a chrome bezel (its glow is switched by the game)
+    lamp = material('gen_lamp', '#2f6a22', roughness=0.2, emission='#55ff33', strength=0.0)
+    cylinder('lamp_bezel', 0.013, 0.006, (0.25, -W / 2 + 0.022, 0.43), chrome, segments=16, rotation=(math.pi / 2, 0, 0))
+    lathe('lamp_lens', [(0.0, 0.0), (0.009, 0.0), (0.008, 0.004), (0.0, 0.007)], lamp, segments=16)
+    bpy.context.scene.objects['lamp_lens'].rotation_euler = (math.pi / 2, 0, 0)
+    bpy.context.scene.objects['lamp_lens'].location = (0.25, -W / 2 + 0.019, 0.43)
     for i, x in enumerate((0.12, 0.2)):
         cylinder(f'dial{i}', 0.022, 0.006, (x, -W / 2 + 0.022, 0.5), dial, segments=16, rotation=(math.pi / 2, 0, 0))
     box('switch', (0.02, 0.01, 0.03), (0.25, -W / 2 + 0.02, 0.5), red)
