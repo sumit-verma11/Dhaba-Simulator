@@ -18,7 +18,7 @@ import {
 } from './missions';
 import { ITEMS, incoming, overnight, placeOrder, setRaju as setRajuLitres, type Item } from './pantry';
 import { ESTATE, buy, dawn, neighboursRebuild, newEstate, overnightSpoil, owns, type Upgrade } from './estate';
-import type { Season } from './weather';
+import { roadClosed, type Season } from './weather';
 import type { Review } from './reputation';
 import { CHOTU, newChotu } from './staff';
 import { clapPhase } from './roti';
@@ -58,6 +58,8 @@ export type GameState = {
   savedGame: SaveGame | null; // found in storage at boot
   cinematic: { id: SceneId; t: number } | null; // a scene is playing; the player watches
   pendingCall: PhoneCall | null; // Bauji calls once the scene ends
+  pendingEffect: 'neighbours_rebuild' | null; // something a scene shows happening, applied when it ends
+  scenesToday: string[]; // weather scenes already played today
   phoneOpen: boolean; // the supplier / staff / reviews phone is up
   ratingAtDawn: number;
   traffic: Traffic; // background vehicles on the highway
@@ -172,7 +174,11 @@ export const useGame = create<GameState>((set, get) => {
     const lines = r.completed.flatMap((m) => (m.good ? m.done : m.doneBad ?? m.done));
     const call: PhoneCall = { from: 'Bauji', lines, index: 0 };
     const missions = rollChapter(get().missions);
-    if (r.completed.some((m) => m.good && m.effect === 'neighbours_rebuild')) k = { ...k, estate: neighboursRebuild(k.estate) };
+    // a mission's effect happens at the end of its scene (the neighbours are seen fixing the roof), or at once
+    const effect = r.completed.find((m) => m.good && m.effect)?.effect ?? null;
+    const effectScene = r.completed.find((m) => m.good && m.effect)?.scene;
+    if (effect === 'neighbours_rebuild' && !(effectScene && SCENES[effectScene as SceneId])) k = { ...k, estate: neighboursRebuild(k.estate) };
+    else if (effect) set({ pendingEffect: effect });
     set({ kitchen: { ...k, cash: k.cash + reward }, missions, cue: { id: ++cueId, signals: [], ui: ['mission', 'ring'] } });
     const last = r.completed[r.completed.length - 1];
     const scene = (last.good ? last.scene : last.badScene) as SceneId | undefined;
@@ -188,7 +194,17 @@ export const useGame = create<GameState>((set, get) => {
 
   const endScene = () => {
     const call = get().pendingCall;
-    set({ cinematic: null, call, pendingCall: null, ...(call ? { cue: { id: ++cueId, signals: [], ui: ['ring'] } } : {}) });
+    const effect = get().pendingEffect;
+    const k = get().kitchen;
+    set({
+      cinematic: null,
+      call,
+      pendingCall: null,
+      pendingEffect: null,
+      ...(effect === 'neighbours_rebuild' ? { kitchen: { ...k, estate: neighboursRebuild(k.estate) } } : {}),
+      ...(call ? { cue: { id: ++cueId, signals: [], ui: ['ring'] } } : {}),
+    });
+    if (effect) save();
   };
 
   /** Moves the playing scene forward, releasing its customers on cue. */
@@ -239,6 +255,8 @@ export const useGame = create<GameState>((set, get) => {
     savedGame: readSave(storage),
     cinematic: null,
     pendingCall: null,
+    pendingEffect: null,
+    scenesToday: [],
     phoneOpen: false,
     ratingAtDawn: firstKitchen.rep.rating,
     traffic: newTraffic(),
@@ -247,7 +265,7 @@ export const useGame = create<GameState>((set, get) => {
       const s = get();
       // the highway keeps moving behind the start screen; otherwise it pauses with the game
       if (s.started && (!s.playing || s.phoneOpen || s.report)) return;
-      const traffic = stepTraffic(s.traffic, dt, laneObstacles(s.kitchen.diner.trucks));
+      const traffic = stepTraffic(s.traffic, dt, laneObstacles(s.kitchen.diner.trucks), roadClosed(s.kitchen.weather));
       // which parked vehicles must wait for a gap before pulling out (only matters while one is leaving)
       const leaving = s.kitchen.diner.trucks.some((t) => t.phase === 'departing');
       const blocked = leaving ? blockedBays(traffic) : [];
@@ -289,6 +307,12 @@ export const useGame = create<GameState>((set, get) => {
       for (const e of r.events) if (e.message) get().say(e.message);
       progress(r.events.map((e) => ({ signal: e.signal, amount: e.amount })));
       if (r.events.some((e) => e.signal === 'rating')) syncRules();
+      // a story night: the day's scene plays when the highway closes (the flood night)
+      const plan = get().kitchen.weather.plan;
+      if (plan.scene && r.events.some((e) => e.signal === 'road_closed') && !get().scenesToday.includes(plan.scene) && !get().cinematic && SCENES[plan.scene as SceneId]) {
+        set({ scenesToday: [...get().scenesToday, plan.scene] });
+        get().playScene(plan.scene as SceneId, null);
+      }
     },
 
     setPlaying: (playing) => set({ playing }),
@@ -377,6 +401,7 @@ export const useGame = create<GameState>((set, get) => {
         day,
         minutes: DAY_START_MIN,
         report: null,
+        scenesToday: [],
         missions,
         ratingAtDawn: k.rep.rating,
         kitchen: { ...k, dal: freshDal(), diner: { ...k.diner, stats: emptyStats() } },

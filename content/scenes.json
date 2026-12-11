@@ -1,430 +1,1008 @@
 {
-  "opening": {
-    "title": "Opening: the first truck",
-    "shots": [
-      {
-        "duration": 4.5,
-        "from": [
-          -78,
-          6,
-          -42
-        ],
-        "to": [
-          -58,
-          5,
-          -39
-        ],
-        "lookFrom": [
-          -70,
-          2,
-          -28
-        ],
-        "lookTo": [
-          -38,
-          2,
-          -28
-        ],
-        "caption": "NH-44, Haryana · 6:00 AM"
-      },
-      {
-        "duration": 5.5,
-        "from": [
-          -24,
-          3.5,
-          -35
-        ],
-        "to": [
-          -14,
-          3,
-          -33
-        ],
-        "lookFrom": [
-          -18,
-          1.5,
-          -27
-        ],
-        "lookTo": [
-          -8,
-          1.2,
-          -19
-        ],
-        "caption": "Sher-e-Punjab Dhaba. Open since 1987."
-      },
-      {
-        "duration": 6,
-        "from": [
-          2.5,
-          2.4,
-          -5.5
-        ],
-        "to": [
-          0.5,
-          2.0,
-          -8
-        ],
-        "lookFrom": [
-          -7,
-          1.6,
-          -17
-        ],
-        "lookTo": [
-          -6,
-          1.2,
-          -8
-        ],
-        "caption": "The first trucker of the day parks and walks in"
-      },
-      {
-        "duration": 3.5,
-        "from": [
-          0.5,
-          2.0,
-          -8
-        ],
-        "to": "player",
-        "lookFrom": [
-          -6,
-          1.2,
-          -8
-        ],
-        "lookTo": "player",
-        "caption": "Bauji's dhaba is yours now. He wants chai."
-      }
+ "opening": {
+  "title": "Opening: the first truck",
+  "shots": [
+   {
+    "duration": 4.5,
+    "from": [
+     -78,
+     6,
+     -42
     ],
-    "spawns": [
-      {
-        "at": 0,
-        "order": {
-          "chai": 1,
-          "roti": 0,
-          "dal": 0
-        },
-        "bay": 2,
-        "look": 0
-      }
-    ]
-  },
-  "convoy": {
-    "title": "Chapter 1 finale: Ballu Paaji's convoy",
-    "shots": [
-      {
-        "duration": 5,
-        "from": [
-          32,
-          4,
-          -37
-        ],
-        "to": [
-          22,
-          4,
-          -35
-        ],
-        "lookFrom": [
-          -40,
-          2,
-          -28
-        ],
-        "lookTo": [
-          -8,
-          2,
-          -28
-        ],
-        "caption": "Chapter 1 complete"
-      },
-      {
-        "duration": 7,
-        "from": [
-          0,
-          6,
-          -9
-        ],
-        "to": [
-          3,
-          5,
-          -11
-        ],
-        "lookFrom": [
-          4,
-          1,
-          -25
-        ],
-        "lookTo": [
-          13,
-          1,
-          -18
-        ],
-        "caption": "Horns at dawn: Ballu Paaji's convoy"
-      },
-      {
-        "duration": 6,
-        "from": [
-          11,
-          1.9,
-          -8
-        ],
-        "to": [
-          8,
-          1.8,
-          -11
-        ],
-        "lookFrom": [
-          6,
-          1.6,
-          -17
-        ],
-        "lookTo": [
-          6,
-          1.5,
-          -13
-        ],
-        "caption": "Ballu Paaji: \"Oye! Where is Bauji's famous chai?\""
-      },
-      {
-        "duration": 3,
-        "from": [
-          8,
-          1.8,
-          -11
-        ],
-        "to": "player",
-        "lookFrom": [
-          6,
-          1.5,
-          -13
-        ],
-        "lookTo": "player",
-        "caption": "30 years on the Amritsar route. Do not disappoint him."
-      }
+    "to": [
+     -58,
+     5,
+     -39
     ],
-    "spawns": [
-      {
-        "at": 0,
-        "order": {
-          "chai": 1,
-          "roti": 3,
-          "dal": 1
-        },
-        "bay": 3,
-        "name": "Ballu Paaji",
-        "look": 7
-      },
-      {
-        "at": 2.5,
-        "order": {
-          "chai": 1,
-          "roti": 2,
-          "dal": 1
-        },
-        "bay": 4,
-        "look": 3
-      },
-      {
-        "at": 5,
-        "order": {
-          "chai": 1,
-          "roti": 0,
-          "dal": 0
-        },
-        "bay": 5,
-        "look": 5
-      }
-    ]
-  },
-  "vlogger": {
-    "title": "Chapter 2 boss: Tasty Tanu arrives",
-    "shots": [
-      {
-        "duration": 5,
-        "from": [
-          -60,
-          5,
-          -36
-        ],
-        "to": [
-          -40,
-          4,
-          -35
-        ],
-        "lookFrom": [
-          -80,
-          1.5,
-          -28
-        ],
-        "lookTo": [
-          -30,
-          1.2,
-          -28
-        ],
-        "caption": "11:00 AM · a white hatchback with a ring light on the dashboard"
-      },
-      {
-        "duration": 6,
-        "from": [
-          -3,
-          3,
-          -11
-        ],
-        "to": [
-          -4,
-          2.4,
-          -13
-        ],
-        "lookFrom": [
-          -7,
-          1.2,
-          -20
-        ],
-        "lookTo": [
-          -7,
-          1,
-          -17
-        ],
-        "caption": "Tasty Tanu · 2 million followers"
-      },
-      {
-        "duration": 5,
-        "from": [
-          -2,
-          1.8,
-          -8
-        ],
-        "to": [
-          -3,
-          1.7,
-          -6
-        ],
-        "lookFrom": [
-          -6,
-          1.4,
-          -15
-        ],
-        "lookTo": [
-          -5,
-          1.2,
-          -4
-        ],
-        "caption": "Tanu: \"Hi guys! Today we are at a real old-school dhaba on NH-44...\""
-      },
-      {
-        "duration": 3,
-        "from": [
-          -3,
-          1.7,
-          -6
-        ],
-        "to": "player",
-        "lookFrom": [
-          -5,
-          1.2,
-          -4
-        ],
-        "lookTo": "player",
-        "caption": "Aloo parathas, a lassi and a chai. Make them count."
-      }
+    "lookFrom": [
+     -70,
+     2,
+     -28
     ],
-    "spawns": [
-      {
-        "at": 0,
-        "order": {
-          "paratha": 2,
-          "lassi": 1,
-          "chai": 1
-        },
-        "bay": 2,
-        "name": "Tasty Tanu",
-        "look": 1,
-        "kind": "vip"
-      }
-    ]
-  },
-  "viral": {
-    "title": "Chapter 2 finale: gone viral",
-    "shots": [
-      {
-        "duration": 5,
-        "from": [
-          0,
-          7,
-          -12
-        ],
-        "to": [
-          0,
-          5,
-          -15
-        ],
-        "lookFrom": [
-          0,
-          1,
-          -24
-        ],
-        "lookTo": [
-          0,
-          1.5,
-          -18
-        ],
-        "caption": "\"Hidden gem on NH-44\" · 2.1M views"
-      },
-      {
-        "duration": 6,
-        "from": [
-          -18,
-          3,
-          -22
-        ],
-        "to": [
-          14,
-          3,
-          -22
-        ],
-        "lookFrom": [
-          -10,
-          1,
-          -17
-        ],
-        "lookTo": [
-          20,
-          1,
-          -17
-        ],
-        "caption": "By evening, cars are turning off the highway"
-      },
-      {
-        "duration": 4,
-        "from": [
-          2,
-          2.2,
-          -7
-        ],
-        "to": "player",
-        "lookFrom": [
-          0,
-          1.2,
-          -3
-        ],
-        "lookTo": "player",
-        "caption": "Chapter 2 complete"
-      }
+    "lookTo": [
+     -38,
+     2,
+     -28
     ],
-    "spawns": [
-      {
-        "at": 0.5,
-        "order": {
-          "paratha": 3,
-          "lassi": 2
-        },
-        "bay": 0,
-        "look": 4,
-        "kind": "family"
-      },
-      {
-        "at": 3,
-        "order": {
-          "chai": 2
-        },
-        "bay": 5,
-        "look": 9,
-        "kind": "student"
-      }
-    ]
-  }
+    "caption": "NH-44, Haryana · 6:00 AM"
+   },
+   {
+    "duration": 5.5,
+    "from": [
+     -24,
+     3.5,
+     -35
+    ],
+    "to": [
+     -14,
+     3,
+     -33
+    ],
+    "lookFrom": [
+     -18,
+     1.5,
+     -27
+    ],
+    "lookTo": [
+     -8,
+     1.2,
+     -19
+    ],
+    "caption": "Sher-e-Punjab Dhaba. Open since 1987."
+   },
+   {
+    "duration": 6,
+    "from": [
+     2.5,
+     2.4,
+     -5.5
+    ],
+    "to": [
+     0.5,
+     2.0,
+     -8
+    ],
+    "lookFrom": [
+     -7,
+     1.6,
+     -17
+    ],
+    "lookTo": [
+     -6,
+     1.2,
+     -8
+    ],
+    "caption": "The first trucker of the day parks and walks in"
+   },
+   {
+    "duration": 3.5,
+    "from": [
+     0.5,
+     2.0,
+     -8
+    ],
+    "to": "player",
+    "lookFrom": [
+     -6,
+     1.2,
+     -8
+    ],
+    "lookTo": "player",
+    "caption": "Bauji's dhaba is yours now. He wants chai."
+   }
+  ],
+  "spawns": [
+   {
+    "at": 0,
+    "order": {
+     "chai": 1,
+     "roti": 0,
+     "dal": 0
+    },
+    "bay": 2,
+    "look": 0
+   }
+  ]
+ },
+ "convoy": {
+  "title": "Chapter 1 finale: Ballu Paaji's convoy",
+  "shots": [
+   {
+    "duration": 5,
+    "from": [
+     32,
+     4,
+     -37
+    ],
+    "to": [
+     22,
+     4,
+     -35
+    ],
+    "lookFrom": [
+     -40,
+     2,
+     -28
+    ],
+    "lookTo": [
+     -8,
+     2,
+     -28
+    ],
+    "caption": "Chapter 1 complete"
+   },
+   {
+    "duration": 7,
+    "from": [
+     0,
+     6,
+     -9
+    ],
+    "to": [
+     3,
+     5,
+     -11
+    ],
+    "lookFrom": [
+     4,
+     1,
+     -25
+    ],
+    "lookTo": [
+     13,
+     1,
+     -18
+    ],
+    "caption": "Horns at dawn: Ballu Paaji's convoy"
+   },
+   {
+    "duration": 6,
+    "from": [
+     11,
+     1.9,
+     -8
+    ],
+    "to": [
+     8,
+     1.8,
+     -11
+    ],
+    "lookFrom": [
+     6,
+     1.6,
+     -17
+    ],
+    "lookTo": [
+     6,
+     1.5,
+     -13
+    ],
+    "caption": "Ballu Paaji: \"Oye! Where is Bauji's famous chai?\""
+   },
+   {
+    "duration": 3,
+    "from": [
+     8,
+     1.8,
+     -11
+    ],
+    "to": "player",
+    "lookFrom": [
+     6,
+     1.5,
+     -13
+    ],
+    "lookTo": "player",
+    "caption": "30 years on the Amritsar route. Do not disappoint him."
+   }
+  ],
+  "spawns": [
+   {
+    "at": 0,
+    "order": {
+     "chai": 1,
+     "roti": 3,
+     "dal": 1
+    },
+    "bay": 3,
+    "name": "Ballu Paaji",
+    "look": 7
+   },
+   {
+    "at": 2.5,
+    "order": {
+     "chai": 1,
+     "roti": 2,
+     "dal": 1
+    },
+    "bay": 4,
+    "look": 3
+   },
+   {
+    "at": 5,
+    "order": {
+     "chai": 1,
+     "roti": 0,
+     "dal": 0
+    },
+    "bay": 5,
+    "look": 5
+   }
+  ]
+ },
+ "vlogger": {
+  "title": "Chapter 2 boss: Tasty Tanu arrives",
+  "shots": [
+   {
+    "duration": 5,
+    "from": [
+     -60,
+     5,
+     -36
+    ],
+    "to": [
+     -40,
+     4,
+     -35
+    ],
+    "lookFrom": [
+     -80,
+     1.5,
+     -28
+    ],
+    "lookTo": [
+     -30,
+     1.2,
+     -28
+    ],
+    "caption": "11:00 AM · a white hatchback with a ring light on the dashboard"
+   },
+   {
+    "duration": 6,
+    "from": [
+     -3,
+     3,
+     -11
+    ],
+    "to": [
+     -4,
+     2.4,
+     -13
+    ],
+    "lookFrom": [
+     -7,
+     1.2,
+     -20
+    ],
+    "lookTo": [
+     -7,
+     1,
+     -17
+    ],
+    "caption": "Tasty Tanu · 2 million followers"
+   },
+   {
+    "duration": 5,
+    "from": [
+     -2,
+     1.8,
+     -8
+    ],
+    "to": [
+     -3,
+     1.7,
+     -6
+    ],
+    "lookFrom": [
+     -6,
+     1.4,
+     -15
+    ],
+    "lookTo": [
+     -5,
+     1.2,
+     -4
+    ],
+    "caption": "Tanu: \"Hi guys! Today we are at a real old-school dhaba on NH-44...\""
+   },
+   {
+    "duration": 3,
+    "from": [
+     -3,
+     1.7,
+     -6
+    ],
+    "to": "player",
+    "lookFrom": [
+     -5,
+     1.2,
+     -4
+    ],
+    "lookTo": "player",
+    "caption": "Aloo parathas, a lassi and a chai. Make them count."
+   }
+  ],
+  "spawns": [
+   {
+    "at": 0,
+    "order": {
+     "paratha": 2,
+     "lassi": 1,
+     "chai": 1
+    },
+    "bay": 2,
+    "name": "Tasty Tanu",
+    "look": 1,
+    "kind": "vip"
+   }
+  ]
+ },
+ "viral": {
+  "title": "Chapter 2 finale: gone viral",
+  "shots": [
+   {
+    "duration": 5,
+    "from": [
+     0,
+     7,
+     -12
+    ],
+    "to": [
+     0,
+     5,
+     -15
+    ],
+    "lookFrom": [
+     0,
+     1,
+     -24
+    ],
+    "lookTo": [
+     0,
+     1.5,
+     -18
+    ],
+    "caption": "\"Hidden gem on NH-44\" · 2.1M views"
+   },
+   {
+    "duration": 6,
+    "from": [
+     -18,
+     3,
+     -22
+    ],
+    "to": [
+     14,
+     3,
+     -22
+    ],
+    "lookFrom": [
+     -10,
+     1,
+     -17
+    ],
+    "lookTo": [
+     20,
+     1,
+     -17
+    ],
+    "caption": "By evening, cars are turning off the highway"
+   },
+   {
+    "duration": 4,
+    "from": [
+     2,
+     2.2,
+     -7
+    ],
+    "to": "player",
+    "lookFrom": [
+     0,
+     1.2,
+     -3
+    ],
+    "lookTo": "player",
+    "caption": "Chapter 2 complete"
+   }
+  ],
+  "spawns": [
+   {
+    "at": 0.5,
+    "order": {
+     "paratha": 3,
+     "lassi": 2
+    },
+    "bay": 0,
+    "look": 4,
+    "kind": "family"
+   },
+   {
+    "at": 3,
+    "order": {
+     "chai": 2
+    },
+    "bay": 5,
+    "look": 9,
+    "kind": "student"
+   }
+  ]
+ },
+ "storm": {
+  "title": "Chapter 3: the storm",
+  "shots": [
+   {
+    "duration": 4,
+    "from": [
+     -15,
+     4,
+     -21
+    ],
+    "to": [
+     -10,
+     3.4,
+     -18
+    ],
+    "lookFrom": [
+     0,
+     2.5,
+     -3
+    ],
+    "lookTo": [
+     0,
+     2.9,
+     -3
+    ],
+    "caption": "The storm reaches the dhaba at dusk"
+   },
+   {
+    "duration": 4,
+    "from": [
+     5,
+     1.3,
+     -10.5
+    ],
+    "to": [
+     3.5,
+     1.4,
+     -9.5
+    ],
+    "lookFrom": [
+     2.5,
+     2.9,
+     -4
+    ],
+    "lookTo": [
+     1.5,
+     3,
+     -3.5
+    ],
+    "caption": "The wind tears the old tin off the roof"
+   },
+   {
+    "duration": 4,
+    "from": [
+     3,
+     1.8,
+     -9
+    ],
+    "to": "player",
+    "lookFrom": [
+     2,
+     1,
+     -2.5
+    ],
+    "lookTo": "player",
+    "caption": "The roadside charpais are open to the rain"
+   }
+  ],
+  "spawns": []
+ },
+ "neighbours": {
+  "title": "Chapter 3: the neighbours",
+  "shots": [
+   {
+    "duration": 6,
+    "from": [
+     -2,
+     2.4,
+     -16
+    ],
+    "to": [
+     -3,
+     2.2,
+     -13
+    ],
+    "lookFrom": [
+     -6,
+     1.2,
+     -22
+    ],
+    "lookTo": [
+     -3,
+     1.3,
+     -9
+    ],
+    "caption": "Gurnam from the tyre shop. The Sharma boys. Old Kartar with his bad knee"
+   },
+   {
+    "duration": 7,
+    "from": [
+     8,
+     2.5,
+     -11
+    ],
+    "to": [
+     3,
+     3.4,
+     -10.5
+    ],
+    "lookFrom": [
+     0,
+     2.6,
+     -6
+    ],
+    "lookTo": [
+     2,
+     3,
+     -5
+    ],
+    "caption": "Nobody asked them to come"
+   },
+   {
+    "duration": 4,
+    "from": [
+     -3,
+     4,
+     -12
+    ],
+    "to": [
+     -2,
+     6,
+     -15
+    ],
+    "lookFrom": [
+     0,
+     3,
+     -3
+    ],
+    "lookTo": [
+     0,
+     3,
+     -3
+    ],
+    "caption": "By evening the roof is back, better than before"
+   },
+   {
+    "duration": 3,
+    "from": [
+     0,
+     2,
+     -9
+    ],
+    "to": "player",
+    "lookFrom": [
+     0,
+     2.5,
+     -4
+    ],
+    "lookTo": "player",
+    "caption": "New sheets, shining in the rain"
+   }
+  ],
+  "spawns": [],
+  "actors": [
+   {
+    "look": "gurnam",
+    "path": [
+     [
+      -8,
+      -24
+     ],
+     [
+      -6,
+      -11
+     ],
+     [
+      -1.35,
+      -7.1
+     ]
+    ],
+    "start": 0.5,
+    "end": 7,
+    "carry": "sheet",
+    "endPose": "hammer",
+    "y": 1.35,
+    "face": 0
+   },
+   {
+    "look": "sharma1",
+    "path": [
+     [
+      -4,
+      -24
+     ],
+     [
+      -3,
+      -12
+     ],
+     [
+      2.35,
+      -7.1
+     ]
+    ],
+    "start": 1.5,
+    "end": 8.5,
+    "carry": "pole",
+    "endPose": "hammer",
+    "y": 1.35,
+    "face": 0
+   },
+   {
+    "look": "sharma2",
+    "path": [
+     [
+      -11,
+      -24
+     ],
+     [
+      -5,
+      -12
+     ],
+     [
+      6.25,
+      -7.1
+     ]
+    ],
+    "start": 2,
+    "end": 10,
+    "carry": "sheet",
+    "endPose": "hammer",
+    "y": 1.35,
+    "face": 0
+   },
+   {
+    "look": "kartar",
+    "path": [
+     [
+      -13,
+      -24
+     ],
+     [
+      -7,
+      -13
+     ],
+     [
+      -4,
+      -8.5
+     ]
+    ],
+    "start": 1,
+    "end": 14,
+    "endPose": "wave",
+    "face": 0.5
+   }
+  ]
+ },
+ "chain_offer": {
+  "title": "Chapter 3: the offer",
+  "shots": [
+   {
+    "duration": 6,
+    "from": [
+     -14,
+     3,
+     -20
+    ],
+    "to": [
+     -8,
+     2.4,
+     -17
+    ],
+    "lookFrom": [
+     -30,
+     1,
+     -28
+    ],
+    "lookTo": [
+     -4,
+     1,
+     -15
+    ],
+    "caption": "A white SUV pulls in. Not a trucker"
+   },
+   {
+    "duration": 6,
+    "from": [
+     -1.0,
+     1.6,
+     -3.4
+    ],
+    "to": [
+     -1.1,
+     1.6,
+     -4.0
+    ],
+    "lookFrom": [
+     -1.5,
+     1.6,
+     -6.6
+    ],
+    "lookTo": [
+     -1.5,
+     1.65,
+     -6.6
+    ],
+    "caption": "Malhotra, Highway Plaza: \"Fifteen lakh. Cash. The plaza wants your land\""
+   },
+   {
+    "duration": 3,
+    "from": [
+     -0.6,
+     1.65,
+     -5.0
+    ],
+    "to": [
+     -0.7,
+     1.65,
+     -5.3
+    ],
+    "lookFrom": [
+     -1.5,
+     1.65,
+     -6.6
+    ],
+    "lookTo": [
+     -1.5,
+     1.7,
+     -6.6
+    ],
+    "caption": "\"Think about it. The monsoon is long, and floods are expensive\""
+   },
+   {
+    "duration": 3,
+    "from": [
+     0,
+     2,
+     -9
+    ],
+    "to": "player",
+    "lookFrom": [
+     -1.5,
+     1.5,
+     -6.5
+    ],
+    "lookTo": "player",
+    "caption": "The card says: Highway Plaza · Land acquisitions"
+   }
+  ],
+  "spawns": [],
+  "vehicles": [
+   {
+    "kind": "car",
+    "look": 7,
+    "path": [
+     [
+      -70,
+      -28.5
+     ],
+     [
+      -24,
+      -28
+     ],
+     [
+      -8,
+      -21
+     ],
+     [
+      -4.5,
+      -15.5
+     ]
+    ],
+    "start": 0,
+    "end": 6
+   }
+  ],
+  "actors": [
+   {
+    "look": "malhotra",
+    "path": [
+     [
+      -5.8,
+      -15.2
+     ],
+     [
+      -3,
+      -9
+     ],
+     [
+      -1.5,
+      -7.2
+     ]
+    ],
+    "start": 6,
+    "end": 9.5,
+    "carry": "briefcase",
+    "face": 0
+   }
+  ]
+ },
+ "flood_night": {
+  "title": "Chapter 3: flood night",
+  "shots": [
+   {
+    "duration": 5,
+    "from": [
+     -25,
+     5,
+     -37
+    ],
+    "to": [
+     5,
+     5,
+     -37
+    ],
+    "lookFrom": [
+     -10,
+     1,
+     -30
+    ],
+    "lookTo": [
+     15,
+     1,
+     -30
+    ],
+    "caption": "Cloudburst. NH-44 is under water"
+   },
+   {
+    "duration": 5,
+    "from": [
+     0,
+     1.7,
+     -12
+    ],
+    "to": [
+     0,
+     1.7,
+     -10
+    ],
+    "lookFrom": [
+     -6,
+     1.2,
+     -24
+    ],
+    "lookTo": [
+     -2,
+     1.2,
+     -12
+    ],
+    "caption": "Trucks stuck for kilometres in the dark, and every driver is hungry"
+   },
+   {
+    "duration": 3,
+    "from": [
+     3,
+     2,
+     -8
+    ],
+    "to": [
+     2.5,
+     2,
+     -8.5
+    ],
+    "lookFrom": [
+     0,
+     1.4,
+     -3
+    ],
+    "lookTo": [
+     0,
+     1.4,
+     -3
+    ],
+    "caption": "Keep the lights on. Keep the chulha burning"
+   },
+   {
+    "duration": 3,
+    "from": [
+     0,
+     2,
+     -9
+    ],
+    "to": "player",
+    "lookFrom": [
+     0,
+     1.5,
+     -3
+    ],
+    "lookTo": "player",
+    "caption": "The flood night has begun"
+   }
+  ],
+  "spawns": [],
+  "actors": [
+   {
+    "look": "stranded1",
+    "path": [
+     [
+      -8,
+      -25
+     ],
+     [
+      -4,
+      -14
+     ],
+     [
+      -2,
+      -9
+     ]
+    ],
+    "start": 4,
+    "end": 13,
+    "carry": "torch",
+    "face": 0
+   },
+   {
+    "look": "stranded2",
+    "path": [
+     [
+      -4,
+      -25
+     ],
+     [
+      -1,
+      -14
+     ],
+     [
+      0.5,
+      -9
+     ]
+    ],
+    "start": 4.5,
+    "end": 13.5,
+    "carry": "torch",
+    "face": 0
+   },
+   {
+    "look": "stranded3",
+    "path": [
+     [
+      2,
+      -25
+     ],
+     [
+      2,
+      -14
+     ],
+     [
+      3,
+      -9.5
+     ]
+    ],
+    "start": 5,
+    "end": 14,
+    "face": 0
+   },
+   {
+    "look": "stranded4",
+    "path": [
+     [
+      6,
+      -25
+     ],
+     [
+      4,
+      -14
+     ],
+     [
+      5,
+      -10
+     ]
+    ],
+    "start": 5.5,
+    "end": 14.5,
+    "carry": "torch",
+    "face": -0.3
+   }
+  ]
+ }
 }

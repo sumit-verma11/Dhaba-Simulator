@@ -14,7 +14,8 @@
     "models": "python3 blender/scripts/props.py && for f in public/models/*.glb; do npx gltf-transform optimize $f $f --compress meshopt --texture-compress false --palette false --prune-attributes false --join false --flatten false >/dev/null; done",
     "e2e": "node tools/e2e-chai.mjs",
     "e2e:scenes": "node tools/e2e-scenes.mjs",
-    "e2e:chapter2": "node tools/e2e-chapter2.mjs"
+    "e2e:chapter2": "node tools/e2e-chapter2.mjs",
+    "e2e:chapter3": "node tools/e2e-chapter3.mjs"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",

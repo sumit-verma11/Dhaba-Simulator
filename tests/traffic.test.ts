@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blockedBays, idm, laneObstacles, newTraffic, stepTraffic, LENGTH, type Traffic } from '../src/game/traffic';
+import { CLOSURE_X, blockedBays, idm, laneObstacles, newTraffic, stepTraffic, LENGTH, type Traffic } from '../src/game/traffic';
 import { DRIVE_SEC, DEPART_SEC, MAX_PULL_OUT_WAIT, PULL_OUT_T, newDiner, stepDiner, type Diner, type Truck } from '../src/game/customers';
 import { BAYS } from '../src/game/geometry';
 
@@ -109,5 +109,25 @@ describe('pulling out onto the highway', () => {
     d = { ...newDiner(100000), trucks: [leaving()], pullOutBlocked: [3] };
     d = stepDiner(d, 0.1, 600, 4).diner;
     expect(d.trucks[0].t).toBeGreaterThan(PULL_OUT_T);
+  });
+});
+
+describe('a flooded highway', () => {
+  it('traffic stops at the water either side of the dhaba and a jam builds up', () => {
+    let tr = newTraffic();
+    for (let i = 0; i < 1200; i++) tr = stepTraffic(tr, 0.1, [], true);
+    for (const c of tr.cars) {
+      expect(c.speed).toBeLessThan(0.5);
+      const ahead = (c.lane * CLOSURE_X - c.x) * c.lane;
+      expect(ahead).toBeGreaterThan(-1); // nobody drove through the water
+    }
+    // queued nose to tail, not piled on top of each other
+    for (const lane of [1, -1] as const) {
+      const xs = tr.cars.filter((c) => c.lane === lane).map((c) => c.x).sort((a, b) => a - b);
+      for (let i = 1; i < xs.length; i++) expect(xs[i] - xs[i - 1]).toBeGreaterThan(2);
+    }
+    // the water goes down: they drive on
+    for (let i = 0; i < 300; i++) tr = stepTraffic(tr, 0.1, [], false);
+    expect(tr.cars.every((c) => c.speed > 5)).toBe(true);
   });
 });

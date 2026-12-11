@@ -94,3 +94,19 @@ export const RAJU_LOOK: Look = { show: ['turban', 'moustache'], skin: '#8d5a3b',
 export const CHOTU_LOOK: Look = { show: ['hair_messy', 'gamchha'], skin: '#8d5c3a', hair: '#1c1714', head: '#d32f2f' };
 
 export type Member = { model: PersonModel; scale: number; look: Look };
+
+/** People who only appear in cinematic scenes, by name (content/scenes.json refers to these). */
+export const SCENE_LOOKS: Record<string, Member> = {
+  // the neighbours who rebuild the roof
+  gurnam: { model: 'trucker', scale: 1, look: { show: ['turban', 'beard_full', 'belly'], skin: '#8d5a3b', hair: '#2e2118', head: '#1a237e', top: '#6d4c41', legs: '#e9e4d8' } },
+  sharma1: { model: 'person_student', scale: 0.98, look: { ...studentLook(41), show: ['hair_messy'], top: '#43a047' } },
+  sharma2: { model: 'person_student', scale: 1.02, look: { ...studentLook(42), show: ['hair_side'], top: '#e53935' } },
+  kartar: { model: 'trucker', scale: 0.97, look: { show: ['turban', 'beard_full'], skin: '#9c6a45', hair: '#d6d2cc', head: '#fafafa', top: '#f5f5f5', legs: '#f5f5f5' } },
+  // the chain's land agent: a grey suit, glasses, phone in hand
+  malhotra: { model: 'person_man', scale: 1, look: { show: ['hair_side', 'moustache', 'glasses', 'watch', 'phone'], skin: '#b07b55', hair: '#1c1714', top: '#5b6168', legs: '#3b3f4a' } },
+  // drivers stranded by the flood
+  stranded1: { model: 'trucker', scale: 1, look: truckerLook(101) },
+  stranded2: { model: 'trucker', scale: 1, look: truckerLook(202) },
+  stranded3: { model: 'trucker', scale: 1, look: truckerLook(303) },
+  stranded4: { model: 'person_man', scale: 1, look: manLook(404) },
+};

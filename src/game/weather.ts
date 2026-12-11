@@ -10,7 +10,7 @@ import { random } from './customers';
 export type Season = 'summer' | 'monsoon';
 export type Spell = { from: number; to: number; rain: number; wind: number; thunder?: boolean };
 export type FloodPlan = { from: number; peakAt: number; to: number; peak: number };
-export type DayPlan = { spells: Spell[]; powerCuts: [number, number][]; flood?: FloodPlan; note: string; roofStorm?: boolean };
+export type DayPlan = { spells: Spell[]; powerCuts: [number, number][]; flood?: FloodPlan; note: string; roofStorm?: boolean; scene?: string };
 
 export type Weather = {
   season: Season;

@@ -105,8 +105,12 @@ export function idm(speed: number, top: number, gap: number, closing: number): n
 
 const wrap = (x: number) => (x > ROAD_HALF ? x - 2 * ROAD_HALF : x < -ROAD_HALF ? x + 2 * ROAD_HALF : x);
 
-/** Moves every vehicle by dt seconds. */
-export function stepTraffic(tr: Traffic, dt: number, obstacles: Obstacle[] = []): Traffic {
+/** Where a flooded highway is impassable: near-lane traffic stops before x = +CLOSURE_X, far-lane before -CLOSURE_X. */
+export const CLOSURE_X = 34;
+
+/** Moves every vehicle by dt seconds. When `closed`, the water ahead stops traffic in both directions
+ * and a jam builds up either side of the dhaba. */
+export function stepTraffic(tr: Traffic, dt: number, obstacles: Obstacle[] = [], closed = false): Traffic {
   const cars = tr.cars.map((c) => {
     // distance ahead along the direction of travel, wrapping round the road loop
     const ahead = (x: number) => {
@@ -130,6 +134,15 @@ export function stepTraffic(tr: Traffic, dt: number, obstacles: Obstacle[] = [])
           gap = Math.max(0.01, d);
           leaderSpeed = o.speed;
         }
+      }
+    }
+    if (closed) {
+      // the water line ahead, as a stopped vehicle (only if we have not already passed it)
+      const line = c.lane * CLOSURE_X;
+      const d = (line - c.x) * c.lane;
+      if (d > -1 && d < gap) {
+        gap = Math.max(0.01, d);
+        leaderSpeed = 0;
       }
     }
     const a = idm(c.speed, c.top, gap, c.speed - leaderSpeed);

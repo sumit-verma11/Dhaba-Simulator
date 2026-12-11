@@ -14,6 +14,7 @@ import { CustomerTrucks } from './Trucks';
 import { HeldItem } from './HeldItem';
 import { Lineup } from './Lineup';
 import { Weather } from './Weather';
+import { SceneActors } from './SceneActors';
 
 const LINEUP = new URLSearchParams(globalThis.location?.search ?? '').has('lineup');
 import { KEY_MAP, Player, SPAWN_POINT } from './Player';
@@ -50,6 +51,7 @@ export function World() {
           </Physics>
           <Highway />
           <Weather />
+          <SceneActors />
           <HeldItem />
           {LINEUP && <Lineup />}
           <CinematicCamera />

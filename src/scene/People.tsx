@@ -26,7 +26,7 @@ export function usePerson(name: PersonModel, look: Look) {
   return useMemo(() => buildPerson(scene, look), [scene, key]);
 }
 
-export type PoseKind = 'walk' | 'sit' | 'eat' | 'stand' | 'scrub' | 'carry' | 'film';
+export type PoseKind = 'walk' | 'sit' | 'eat' | 'stand' | 'scrub' | 'carry' | 'film' | 'hammer' | 'wave';
 export type Mood = 'neutral' | 'happy' | 'impatient' | 'angry' | 'talking';
 
 /** Blinks, brows, the jaw and lip corners. Upper lids rotate down over the eyes; the jaw opens to talk,
@@ -100,6 +100,24 @@ export function pose(rig: Rig, kind: PoseKind, t: number, seed: number, impatien
     }
     rig.torso.rotation.y = -Math.sin(w) * 0.08; // shoulders counter-rotate the hips
     rig.head.rotation.y = Math.sin(w) * 0.05;
+    return;
+  }
+  if (kind === 'hammer') {
+    // up on a ladder: left hand holds the sheet overhead, right hand swings the hammer
+    const swing = Math.sin(t * 7 + seed);
+    rig.upper_arm_L.rotation.x = -2.6;
+    rig.forearm_L.rotation.x = -0.3;
+    rig.upper_arm_R.rotation.x = -2.1 - 0.45 * swing;
+    rig.forearm_R.rotation.x = -0.9 - 0.6 * Math.max(0, swing);
+    rig.head.rotation.x = -0.35; // looking up at the nail
+    rig.torso.rotation.x = -0.08;
+    hands(rig, 1);
+    return;
+  }
+  if (kind === 'wave') {
+    rig.upper_arm_R.rotation.set(-2.7, 0, 0.4);
+    rig.forearm_R.rotation.set(-0.4, 0, Math.sin(t * 6 + seed) * 0.5);
+    rig.head.rotation.y = Math.sin(t * 0.5 + seed) * 0.2;
     return;
   }
   if (kind === 'stand' || kind === 'scrub' || kind === 'film') {
