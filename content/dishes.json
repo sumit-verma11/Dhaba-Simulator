@@ -18,5 +18,13 @@
   "lassi": {
     "name": "Lassi",
     "price": 50
+  },
+  "omelette": {
+    "name": "Anda omelette",
+    "price": 40
+  },
+  "curry": {
+    "name": "Chicken curry",
+    "price": 160
   }
 }

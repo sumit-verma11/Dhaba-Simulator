@@ -44,6 +44,8 @@ import { carry, newChotu, stepChotu, CHOTU, type Chotu } from './staff';
 import { GAME_MIN_PER_REAL_SEC, sunElevation } from './time';
 import { newWeather, planFor, powerOn, roadClosed, stepWeather, floodedBays, type Season, type Weather } from './weather';
 import { random } from './customers';
+import { addChicken, addOnions, emptyHandi, handiStatus, serveCurry, stepHandi, stir, type Handi } from './curry';
+import { addMasala, andaStatus, crackEgg, emptyBowl, flipOmelette, omeletteQuality, omeletteSide, pour, readyToWhisk, stepAndaTawa, type AndaTawa, type Bowl } from './omelette';
 import { ESTATE, hammer, hasPower, newEstate, pullStart, refuel, stepEstate, wetSeats, type Estate } from './estate';
 import ingredientsData from '../../content/ingredients.json';
 import {
@@ -72,7 +74,8 @@ export type Held =
   | { kind: 'dough' }
   | { kind: 'stuffed' } // dough ball filled with aloo
   | { kind: 'rolled'; roll: number } // rolled-out paratha, ready for the tawa
-  | { kind: 'thali'; roti: number[]; dal: number | null; paratha?: number[]; butter?: boolean; age?: number } // age: seconds since the first hot food went on
+  | { kind: 'thali'; roti: number[]; dal: number | null; paratha?: number[]; butter?: boolean; omelette?: number; curry?: number; age?: number } // age: seconds since the first hot food went on
+  | { kind: 'batter'; whisk: number; masala: boolean } // whisked eggs in the bowl, ready to pour
   | { kind: 'dirty'; thalis: number; glasses: number };
 
 export type Seat = `seat${number}`;
@@ -95,11 +98,17 @@ export type Target =
   | 'matka'
   | 'malai'
   | 'generator'
+  | 'handi'
+  | 'chicken'
+  | 'egg_tray'
+  | 'pyaaz'
+  | 'bowl'
+  | 'anda_tawa'
   | Roof
   | Seat;
 export type Roof = `roof${number}`;
 
-export type Rhythm = 'roti' | 'paratha' | 'lassi' | 'hammer';
+export type Rhythm = 'roti' | 'paratha' | 'lassi' | 'hammer' | 'whisk';
 
 export type KitchenState = {
   held: Held | null;
@@ -120,6 +129,9 @@ export type KitchenState = {
   lowWarned: Item[]; // stock warnings already given today
   weather: Weather;
   estate: Estate;
+  handi: Handi; // chicken curry
+  bowl: Bowl; // omelette eggs being got ready
+  andaTawa: AndaTawa; // the small tawa for omelettes
 };
 
 export type InteractContext = { clapPhase: number };
@@ -158,6 +170,9 @@ export const initialKitchen = (cash: number, startMin = 360, seed = 1, carryOver
   rules: carryOver?.rules ?? DEFAULT_RULES,
   lowWarned: [],
   estate: carryOver?.estate ?? newEstate(),
+  handi: emptyHandi(),
+  bowl: emptyBowl(),
+  andaTawa: null,
   weather:
     carryOver?.season === 'monsoon'
       ? newWeather('monsoon', planFor(carryOver.estate?.monsoonDay ?? 0, seed + day * 13), seed + day)
@@ -177,7 +192,8 @@ export function servedFoodQuality(quality: number, age: number): number {
 }
 
 type Thali = Extract<Held, { kind: 'thali' }>;
-const thaliHasFood = (t: Thali) => t.roti.length + (t.paratha?.length ?? 0) + (t.dal !== null ? 1 : 0) > 0;
+const thaliHasFood = (t: Thali) =>
+  t.roti.length + (t.paratha?.length ?? 0) + (t.dal !== null ? 1 : 0) + (t.omelette !== undefined ? 1 : 0) + (t.curry !== undefined ? 1 : 0) > 0;
 /** Adds food to a thali; the clock starts with the first hot item. */
 const onThali = (t: Thali, patch: Partial<Thali>): Thali => ({ ...t, ...patch, age: thaliHasFood(t) ? (t.age ?? 0) : 0 });
 
@@ -200,10 +216,12 @@ export const seatIndex = (t: Target): number | null => (t.startsWith('seat') ? N
 export const onMenu = (s: KitchenState, dish: Dish) => s.rules.menu.includes(dish);
 const PARATHA_TARGETS: Target[] = ['aloo', 'belan', 'tawa', 'ghee', 'makkhan'];
 const LASSI_TARGETS: Target[] = ['matka', 'malai'];
+const CURRY_TARGETS: Target[] = ['handi', 'chicken'];
+const ANDA_TARGETS: Target[] = ['egg_tray', 'pyaaz', 'bowl', 'anda_tawa'];
 const LOCKED_MSG = { paratha: 'Bauji will teach you parathas soon', lassi: 'Bauji will teach you lassi soon' };
 
 function strokeWord(kind: Rhythm, score: number): string {
-  const verb = kind === 'paratha' ? 'roll' : kind === 'lassi' ? 'churn' : kind === 'hammer' ? 'hit' : 'clap';
+  const verb = kind === 'paratha' ? 'roll' : kind === 'lassi' ? 'churn' : kind === 'hammer' ? 'hit' : kind === 'whisk' ? 'whisk' : 'clap';
   if (score >= 0.8) return `Perfect ${verb}!`;
   if (score >= 0.4) return `Good ${verb}`;
   return 'Missed';
@@ -228,6 +246,10 @@ function rhythmStroke(s: KitchenState, phase: number): InteractResult {
     return { state: { ...s, clap: null, matka: churn(s.matka, avg) }, message: `Churned · ${churnLabel(avg)}`, signals: ['churned'] };
   }
   if (kind === 'hammer') return nailSheet(s, clap.section ?? 1, avg);
+  if (kind === 'whisk') {
+    const label = avg >= 0.8 ? 'light and frothy' : avg >= 0.45 ? 'whisked' : 'lumpy';
+    return { state: { ...s, clap: null, bowl: { ...s.bowl, whisk: avg } }, message: `Eggs ${label}. Pick up the bowl and pour it on the tawa`, signals: ['whisked'] };
+  }
   const r = slapRoti(s.tandoor, avg);
   return { state: spend({ ...s, clap: null, held: null, tandoor: r.tandoor }, COSTS.dough), message: r.message };
 }
@@ -256,6 +278,93 @@ function roofWork(s: KitchenState, section: number): InteractResult {
     message = 'Poles tied in. Now hammer the first sheet! Press when the marker is in the middle';
   } else if (pantry.stock.sheets < 1) return { state: s, message: 'No tin sheets left. Order more on the phone (P)' };
   return { state: { ...s, pantry, clap: { scores: [], kind: 'hammer', section } }, message, signals: ['ladder'] };
+}
+
+/** The curry handi and the chicken tray beside it. */
+function curryWork(s: KitchenState, target: Target): InteractResult {
+  const held = s.held;
+  if (target === 'chicken') {
+    if (held) return { state: s, message: 'Free your hands to add the chicken' };
+    if (s.handi.stage !== 'bhuna') return { state: s, message: s.handi.stage === 'empty' ? 'Onions into the handi first' : handiStatus(s.handi) };
+    const r = addChicken(s.handi);
+    if (!r.ok) return { state: s, message: r.message };
+    const u = use(s, 'curryChicken');
+    if (!u.state) return { state: s, message: s.estate.fridge ? u.message : 'No chicken. Buy a fridge, then order chicken on the phone' };
+    return { state: spend({ ...u.state, handi: r.handi }, COSTS.curryMasala), message: r.message, signals: ['chicken_in'] };
+  }
+  // the handi itself
+  if (held?.kind === 'thali') {
+    if (held.curry !== undefined) return { state: s, message: 'There is already curry on this thali' };
+    const r = serveCurry(s.handi);
+    if (!r) return { state: s, message: handiStatus(s.handi) };
+    return { state: { ...s, handi: r.handi, held: onThali(held, { curry: r.quality }) }, message: 'A katori of chicken curry on the thali' };
+  }
+  if (held) return { state: s, message: 'Your hands are full' };
+  if (s.handi.stage === 'bhuna') {
+    const r = stir(s.handi);
+    return { state: { ...s, handi: r.handi }, message: r.message, signals: ['stirred'] };
+  }
+  if (s.handi.stage === 'empty') {
+    if (s.pantry.stock.gas <= 0) return { state: s, message: outOfMessage('gas') };
+    const r = addOnions(s.handi);
+    const u = use(s, 'curryOnions');
+    if (!u.state) return { state: s, message: u.message };
+    return { state: { ...u.state, handi: r.handi }, message: r.message, signals: ['onions_in'] };
+  }
+  return { state: s, message: handiStatus(s.handi) };
+}
+
+/** Eggs, pyaaz-mirch, the bowl and the small tawa. */
+function andaWork(s: KitchenState, target: Target): InteractResult {
+  const held = s.held;
+  switch (target) {
+    case 'egg_tray': {
+      if (held) return { state: s, message: 'Free your hands to crack an egg' };
+      const r = crackEgg(s.bowl);
+      if (!r.ok) return { state: s, message: r.message };
+      const u = use(s, 'egg');
+      if (!u.state) return { state: s, message: s.estate.fridge ? u.message : 'No eggs. Buy a fridge, then order eggs on the phone' };
+      return { state: { ...u.state, bowl: r.bowl }, message: r.message, signals: ['egg_crack'] };
+    }
+    case 'pyaaz': {
+      if (held) return { state: s, message: 'Free your hands' };
+      const r = addMasala(s.bowl);
+      if (!r.ok) return { state: s, message: r.message };
+      const u = use(s, 'omeletteMasala');
+      if (!u.state) return { state: s, message: u.message };
+      return { state: { ...u.state, bowl: r.bowl }, message: r.message, signals: ['ingredient'] };
+    }
+    case 'bowl': {
+      if (held?.kind === 'batter') return { state: { ...s, held: null, bowl: { eggs: 2, masala: held.masala, whisk: held.whisk } }, message: 'Put the bowl down' };
+      if (held) return { state: s, message: 'Your hands are full' };
+      if (readyToWhisk(s.bowl)) return { state: { ...s, clap: { scores: [], kind: 'whisk' } }, message: 'Whisk! Press when the marker is in the middle' };
+      if (s.bowl.whisk !== null) {
+        return { state: { ...s, held: { kind: 'batter', whisk: s.bowl.whisk, masala: s.bowl.masala }, bowl: emptyBowl() }, message: 'Picked up the bowl. Pour it on the anda tawa' };
+      }
+      return { state: s, message: s.bowl.eggs < 2 ? 'Crack two eggs into the bowl' : andaStatus(s.andaTawa, s.bowl) };
+    }
+    case 'anda_tawa': {
+      if (held?.kind === 'batter') {
+        if (s.pantry.stock.gas <= 0) return { state: s, message: outOfMessage('gas') };
+        const r = pour(s.andaTawa, { whisk: held.whisk, masala: held.masala });
+        if (!r.ok) return { state: s, message: r.message };
+        return { state: spend({ ...s, andaTawa: r.tawa, held: null }, COSTS.omeletteOil), message: r.message, signals: ['omelette_poured'] };
+      }
+      const t = s.andaTawa;
+      if (held?.kind === 'thali') {
+        if (!t) return { state: s, message: 'No omelette on the tawa' };
+        if (held.omelette !== undefined) return { state: s, message: 'There is already an omelette on this thali' };
+        if (t.flips === 0) return { state: s, message: 'Flip it first!' };
+        const q = omeletteQuality(t);
+        return { state: { ...s, andaTawa: null, held: onThali(held, { omelette: q }) }, message: `Omelette on the thali · ${omeletteSide(t.down)} and ${omeletteSide(t.up)}`, signals: ['omelette_plated'] };
+      }
+      if (held) return { state: s, message: 'Your hands are full' };
+      if (!t) return { state: s, message: 'Small tawa for omelettes. Whisk eggs in the bowl first' };
+      const r = flipOmelette(t);
+      return { state: r.ok ? { ...s, andaTawa: r.tawa } : s, message: r.message, signals: r.ok ? ['flipped'] : [] };
+    }
+  }
+  return { state: s };
 }
 
 /** At the generator: refuel from the cans when it is dry, otherwise pull the cord (or switch it off). */
@@ -288,6 +397,10 @@ export function interact(s: KitchenState, target: Target, ctx: InteractContext =
   const seat = seatIndex(target);
   if (seat !== null) return serveSeat(s, seat);
   if (target === 'generator') return generatorWork(s);
+  if (CURRY_TARGETS.includes(target) && !onMenu(s, 'curry')) return { state: s, message: 'Bauji will teach you chicken curry soon' };
+  if (ANDA_TARGETS.includes(target) && !onMenu(s, 'omelette')) return { state: s, message: 'Bauji will teach you the anda omelette soon' };
+  if (CURRY_TARGETS.includes(target)) return curryWork(s, target);
+  if (ANDA_TARGETS.includes(target)) return andaWork(s, target);
   if (target.startsWith('roof')) return roofWork(s, Number(target.slice(4)));
   if (PARATHA_TARGETS.includes(target) && !onMenu(s, 'paratha')) return { state: s, message: LOCKED_MSG.paratha };
   if (LASSI_TARGETS.includes(target) && !onMenu(s, 'lassi')) return { state: s, message: LOCKED_MSG.lassi };
@@ -340,7 +453,7 @@ export function interact(s: KitchenState, target: Target, ctx: InteractContext =
         return { state: { ...s, held: { kind: 'thali', roti: [], dal: null }, dishes: { ...s.dishes, thalis: s.dishes.thalis - 1 } }, message: 'Picked up a thali' };
       }
       if (held.kind === 'thali') {
-        const wasted = held.roti.length + (held.paratha?.length ?? 0) + (held.dal !== null ? 1 : 0);
+        const wasted = thaliHasFood(held);
         if (!wasted) return { state: { ...s, held: null, dishes: { ...s.dishes, thalis: s.dishes.thalis + 1 } }, message: 'Put the thali back' };
         const sink = { ...s.dishes.sink, thalis: s.dishes.sink.thalis + 1 };
         return { state: { ...s, held: null, dishes: { ...s.dishes, sink } }, message: 'Food thrown to the dogs. Bauji would not approve' };
@@ -517,13 +630,24 @@ function serveSeat(s: KitchenState, seat: number): InteractResult {
     const age = held.age ?? 0;
     const cool = (q: number) => servedFoodQuality(q, age);
     const parathas = (held.paratha ?? []).map(cool);
-    if (held.roti.length === 0 && held.dal === null && parathas.length === 0) return { state: s, message: 'The thali is empty' };
-    const r = deliver(s.diner, seat, { roti: held.roti.map(cool), dal: held.dal === null ? null : cool(held.dal), paratha: parathas });
+    if (!thaliHasFood(held)) return { state: s, message: 'The thali is empty' };
+    const r = deliver(s.diner, seat, {
+      roti: held.roti.map(cool),
+      dal: held.dal === null ? null : cool(held.dal),
+      paratha: parathas,
+      omelette: held.omelette === undefined ? null : cool(held.omelette),
+      curry: held.curry === undefined ? null : cool(held.curry),
+    });
     if (!r.ok) return { state: s, message: r.message };
     const leftRoti = r.leftover.roti ?? [];
     const leftDal = r.leftover.dal ?? null;
     const leftParatha = r.leftover.paratha ?? [];
-    const keep = leftRoti.length > 0 || leftDal !== null || leftParatha.length > 0;
+    const leftOmelette = r.leftover.omelette ?? null;
+    const leftCurry = r.leftover.curry ?? null;
+    const keep = leftRoti.length > 0 || leftDal !== null || leftParatha.length > 0 || leftOmelette !== null || leftCurry !== null;
+    const extra: Signal[] = [];
+    if (held.omelette !== undefined && leftOmelette === null) extra.push('omelette_served');
+    if (held.curry !== undefined && leftCurry === null) extra.push('curry_served');
     const servedParathas = parathas.slice(0, parathas.length - leftParatha.length);
     const perfect = servedParathas.filter((q) => q >= PERFECT_PARATHA).length;
     return {
@@ -537,12 +661,14 @@ function serveSeat(s: KitchenState, seat: number): InteractResult {
               roti: held.roti.slice(held.roti.length - leftRoti.length),
               dal: leftDal === null ? null : held.dal,
               ...(leftParatha.length ? { paratha: (held.paratha ?? []).slice(parathas.length - leftParatha.length), butter: held.butter } : {}),
+              ...(leftOmelette !== null ? { omelette: held.omelette } : {}),
+              ...(leftCurry !== null ? { curry: held.curry } : {}),
               age,
             }
           : null,
       },
       message: r.message,
-      signals: Array.from({ length: perfect }, () => 'perfect_paratha' as Signal),
+      signals: [...Array.from({ length: perfect }, () => 'perfect_paratha' as Signal), ...extra],
     };
   }
   const pile = s.diner.dirty?.[seat];
@@ -580,7 +706,8 @@ export function stepKitchen(s: KitchenState, dt: number, minutes: number): { sta
 
   // gas: the chai burner and the tawa burner burn the cylinder
   const tawaLit = s.tawa.parathas.length > 0;
-  const burners = (s.pan.flame ? 1 : 0) + (tawaLit ? 1 : 0);
+  const handiLit = s.handi.stage === 'bhuna' || s.handi.stage === 'simmer';
+  const burners = (s.pan.flame ? 1 : 0) + (tawaLit ? 1 : 0) + (handiLit ? 1 : 0) + (s.andaTawa ? 1 : 0);
   let pantry = burnGas(s.pantry, burners, dt);
   let pan0 = s.pan;
   if (s.pantry.stock.gas > 0 && pantry.stock.gas <= 0) {
@@ -603,6 +730,16 @@ export function stepKitchen(s: KitchenState, dt: number, minutes: number): { sta
   });
 
   const tawa = stepTawa(s.tawa, dt, pantry.stock.gas > 0);
+  // the curry handi and the omelette tawa (both stop cooking if the gas runs out)
+  const gasOn = pantry.stock.gas > 0;
+  const handi = gasOn ? stepHandi(s.handi, dt) : { handi: s.handi };
+  if (handi.event === 'catching') events.push({ message: 'The onions are catching! Stir the handi', signal: 'curry_catching' });
+  if (handi.event === 'golden') events.push({ message: 'Onions golden brown. Chicken in now!', signal: 'onions_golden' });
+  if (handi.event === 'blackened') events.push({ message: 'The onions have burnt black', signal: 'curry_burnt' });
+  if (handi.event === 'curry_ready') events.push({ message: 'Chicken curry is ready. Bring a thali', signal: 'curry_ready' });
+  const anda = gasOn ? stepAndaTawa(s.andaTawa, dt) : { tawa: s.andaTawa };
+  if (anda.event === 'flip_omelette') events.push({ message: 'The omelette is golden underneath. Flip it!', signal: 'flip_omelette' });
+  if (anda.event === 'omelette_burning') events.push({ message: 'The omelette is burning!', signal: 'omelette_burning' });
   for (const e of tawa.events) {
     if (e === 'flip_me') events.push({ message: 'The paratha is golden underneath. Flip it!', signal: 'paratha_ready' });
     if (e === 'burning') events.push({ message: 'The paratha is burning!', signal: 'paratha_burnt' });
@@ -759,6 +896,8 @@ export function stepKitchen(s: KitchenState, dt: number, minutes: number): { sta
     lowWarned,
     weather,
     estate,
+    handi: handi.handi,
+    andaTawa: anda.tawa,
   };
   return { state, events };
 }
@@ -860,6 +999,46 @@ export function promptFor(s: KitchenState, target: Target): string {
       return matkaStatus(s.matka);
     case 'malai':
       return held?.kind === 'lassi' ? 'Click: malai on top' : 'Malai';
+    case 'handi': {
+      if (!onMenu(s, 'curry')) return 'Curry handi';
+      const h = s.handi;
+      if (held?.kind === 'thali') return h.stage === 'ready' ? 'Click: a katori of chicken curry' : handiStatus(h);
+      if (h.stage === 'empty') return 'Click: onions into hot oil';
+      if (h.stage === 'bhuna') return `Click: stir · ${handiStatus(h)}`;
+      return handiStatus(h);
+    }
+    case 'chicken':
+      if (!onMenu(s, 'curry')) return 'Chicken';
+      return s.handi.stage === 'bhuna' ? `Click: chicken and masala in (${s.pantry.stock.chicken} kg)` : `Chicken · ${s.pantry.stock.chicken} kg`;
+    case 'egg_tray':
+      if (!onMenu(s, 'omelette')) return 'Eggs';
+      return s.bowl.eggs < 2 && s.bowl.whisk === null ? `Click: crack an egg (${s.pantry.stock.eggs} left)` : `Eggs · ${s.pantry.stock.eggs}`;
+    case 'pyaaz':
+      return !s.bowl.masala && s.bowl.whisk === null ? 'Click: pyaaz-mirch into the bowl' : 'Chopped pyaaz and hari mirch';
+    case 'bowl':
+      if (held?.kind === 'batter') return 'Click: put the bowl down';
+      if (readyToWhisk(s.bowl)) return 'Click: whisk the eggs';
+      if (s.bowl.whisk !== null) return 'Click: pick up the bowl';
+      return andaStatus(s.andaTawa, s.bowl);
+    case 'anda_tawa': {
+      const t = s.andaTawa;
+      if (held?.kind === 'batter') return t ? 'The tawa is busy' : 'Click: pour the omelette';
+      if (held?.kind === 'thali') return t && t.flips ? 'Click: slide the omelette onto the thali' : t ? 'Flip it first' : 'Anda tawa';
+      if (t) return t.flips ? andaStatus(t, s.bowl) : `Click: flip · ${andaStatus(t, s.bowl)}`;
+      return 'Anda tawa';
+    }
+    case 'generator': {
+      const g = s.estate.generator;
+      if (!g.owned) return 'Generator space · buy one on the phone';
+      if (g.running) return `Click: switch the generator off (${g.diesel.toFixed(1)} L)`;
+      if (g.diesel < 1 && s.pantry.stock.diesel > 0) return `Click: refuel (${s.pantry.stock.diesel} L in cans)`;
+      return g.diesel > 0 ? `Click: pull the cord (${g.diesel.toFixed(1)} L)` : 'Generator · no diesel';
+    }
+  }
+  if (target.startsWith('roof')) {
+    const n = Number(target.slice(4));
+    if (s.estate.roof[n] !== 'broken') return '';
+    return `Click: climb up and fix this section (${s.estate.repairs[n]}/${ESTATE.roof.hitsPerSection} sheets)`;
   }
   return '';
 }
@@ -885,11 +1064,15 @@ export function heldLabel(held: Held | null): string {
       return 'Holding: aloo-stuffed dough';
     case 'rolled':
       return 'Holding: rolled paratha';
+    case 'batter':
+      return `Holding: bowl of whisked eggs${held.masala ? ' with pyaaz-mirch' : ''}`;
     case 'thali': {
       const parts = [];
       if (held.roti.length) parts.push(`${held.roti.length} roti`);
       if (held.paratha?.length) parts.push(`${held.paratha.length} paratha${held.butter ? ' with makkhan' : ''}`);
       if (held.dal !== null) parts.push('dal');
+      if (held.omelette !== undefined) parts.push('omelette');
+      if (held.curry !== undefined) parts.push('chicken curry');
       const cold = (held.age ?? 0) > FOOD_WARM_SEC && thaliHasFood(held) ? ', going cold' : '';
       return `Holding: thali${parts.length ? ` (${parts.join(', ')}${cold})` : ' (empty)'}`;
     }

@@ -4,7 +4,7 @@ import customersData from '../../content/customers.json';
 import dishesData from '../../content/dishes.json';
 import { rainArrivalFactor } from './weather';
 
-export type Dish = 'chai' | 'roti' | 'dal' | 'paratha' | 'lassi';
+export type Dish = 'chai' | 'roti' | 'dal' | 'paratha' | 'lassi' | 'omelette' | 'curry';
 export type Order = Record<Dish, number>;
 export type CustomerKind = 'trucker' | 'family' | 'student' | 'vip';
 export type VehicleKind = 'truck' | 'car' | 'bike';
@@ -108,7 +108,7 @@ export const EAT_SEC = 18;
 export const QUEUE_MAX = 3; // parties that will stand and wait for a charpai
 export const QUEUE_PATIENCE_RATE = 0.6; // standing, they lose patience a little slower than seated
 export const QUEUE_WALK_SEC = 3; // from the queue spot to a freed charpai
-export const DISHES: Dish[] = ['chai', 'roti', 'dal', 'paratha', 'lassi'];
+export const DISHES: Dish[] = ['chai', 'roti', 'dal', 'paratha', 'lassi', 'omelette', 'curry'];
 export const PRICES: Record<Dish, number> = Object.fromEntries(
   DISHES.map((d) => [d, (dishesData as Record<Dish, { price: number }>)[d].price]),
 ) as Record<Dish, number>;
@@ -129,7 +129,7 @@ const VEHICLE_OF: Record<CustomerKind, VehicleKind> = Object.fromEntries(
   Object.entries(TYPES).map(([k, t]) => [k, t.vehicle]),
 ) as Record<CustomerKind, VehicleKind>;
 
-export const emptyOrder = (): Order => ({ chai: 0, roti: 0, dal: 0, paratha: 0, lassi: 0 });
+export const emptyOrder = (): Order => ({ chai: 0, roti: 0, dal: 0, paratha: 0, lassi: 0, omelette: 0, curry: 0 });
 /** Fills in the dishes an order leaves out (content files only list what is ordered). */
 export const fullOrder = (o: Partial<Order>): Order => ({ ...emptyOrder(), ...o });
 
@@ -221,11 +221,13 @@ const NAMES: Record<Dish, [string, string]> = {
   paratha: ['paratha', 'parathe'],
   lassi: ['lassi', 'lassi'],
   chai: ['chai', 'chai'],
+  omelette: ['omelette', 'omelettes'],
+  curry: ['chicken curry', 'chicken curry'],
 };
 
 export function describeOrder(o: Order): string {
   const parts: string[] = [];
-  for (const d of ['roti', 'paratha', 'dal', 'lassi', 'chai'] as Dish[]) {
+  for (const d of ['curry', 'omelette', 'roti', 'paratha', 'dal', 'lassi', 'chai'] as Dish[]) {
     const n = o[d] ?? 0;
     if (!n) continue;
     if (d === 'roti') parts.push(`${n} roti`);
@@ -472,7 +474,7 @@ export function stepDiner(
   };
 }
 
-export type Delivery = { chai?: number; roti?: number[]; dal?: number | null; paratha?: number[]; lassi?: number }; // item qualities
+export type Delivery = { chai?: number; roti?: number[]; dal?: number | null; paratha?: number[]; lassi?: number; omelette?: number | null; curry?: number | null }; // item qualities
 
 /**
  * Hands food to the customer in `seat`. Only what they still need is taken;
@@ -501,7 +503,7 @@ export function deliver(d: Diner, seat: number, items: Delivery): {
   const leftover: Delivery = {};
   let given = 0;
 
-  const one = (dish: 'chai' | 'lassi' | 'dal', q: number | null | undefined) => {
+  const one = (dish: 'chai' | 'lassi' | 'dal' | 'omelette' | 'curry', q: number | null | undefined) => {
     if (q === undefined || q === null) return;
     if (need[dish] > 0) {
       served[dish] += 1;
@@ -518,6 +520,8 @@ export function deliver(d: Diner, seat: number, items: Delivery): {
     if (qs.length > take) leftover[dish] = qs.slice(take);
   };
   one('chai', items.chai);
+  one('omelette', items.omelette);
+  one('curry', items.curry);
   one('lassi', items.lassi);
   many('roti', items.roti);
   many('paratha', items.paratha);
@@ -528,9 +532,15 @@ export function deliver(d: Diner, seat: number, items: Delivery): {
   const left = fullOrder(Object.fromEntries(DISHES.map((x) => [x, c.order[x] - served[x]])));
   const complete = orderSize(left) === 0;
   const gotGlass = served.chai + served.lassi > c.served.chai + (c.served.lassi ?? 0);
-  const gotThali = served.roti + served.dal + served.paratha > c.served.roti + c.served.dal + (c.served.paratha ?? 0);
+  const onPlate = (o: Order) => o.roti + o.dal + (o.paratha ?? 0) + (o.omelette ?? 0) + (o.curry ?? 0);
+  const gotThali = onPlate(served) > onPlate(fullOrder(c.served));
   // a thali that still carries leftovers stays in the player's hands
-  const thaliKept = (leftover.roti?.length ?? 0) > 0 || (leftover.paratha?.length ?? 0) > 0 || (leftover.dal ?? null) !== null;
+  const thaliKept =
+    (leftover.roti?.length ?? 0) > 0 ||
+    (leftover.paratha?.length ?? 0) > 0 ||
+    (leftover.dal ?? null) !== null ||
+    (leftover.omelette ?? null) !== null ||
+    (leftover.curry ?? null) !== null;
   const used = {
     thalis: c.used.thalis + (gotThali && !thaliKept ? 1 : 0),
     glasses: c.used.glasses + (gotGlass ? 1 : 0),

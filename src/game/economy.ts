@@ -5,6 +5,8 @@ import { CUPS_PER_BATCH } from './chai';
 import { DAL_SERVINGS } from './dal';
 import { LASSI_SERVINGS } from './lassi';
 import { SIDE_RATE, TAWA_SLOTS } from './paratha';
+import { EGGS_PER_OMELETTE, OMELETTE_SIDE_RATE } from './omelette';
+import { BROWN_RATE, CURRY_SERVINGS, SIMMER_SEC } from './curry';
 import { GAS_PER_BURNER_SEC, ITEMS, USES, type Item, type Use } from './pantry';
 import { DISHES, PRICES, type Dish } from './customers';
 
@@ -31,6 +33,14 @@ export function servingCost(dish: Dish): number {
     }
     case 'lassi':
       return (stockCost('lassiBatch') + COSTS.sugar) / LASSI_SERVINGS + COSTS.malai;
+    case 'omelette': {
+      const tawaSec = (1 + 0.9) / OMELETTE_SIDE_RATE; // one side golden, the other most of the way
+      return EGGS_PER_OMELETTE * stockCost('egg') + stockCost('omeletteMasala') + COSTS.omeletteOil + tawaSec * gasPerSec();
+    }
+    case 'curry': {
+      const burnerSec = 1 / BROWN_RATE + SIMMER_SEC; // the bhuna, then the simmer
+      return (stockCost('curryOnions') + stockCost('curryChicken') + COSTS.curryMasala + burnerSec * gasPerSec()) / CURRY_SERVINGS;
+    }
   }
 }
 

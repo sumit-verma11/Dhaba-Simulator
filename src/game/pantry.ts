@@ -25,7 +25,7 @@ export type ItemInfo = {
 };
 export type Delivery = { item: Item; qty: number; day: number; minute: number; express: boolean };
 export type Pantry = { stock: Stock; pending: Delivery[]; rajuLitres: number; rajuDay: number };
-export type Use = 'chai' | 'dough' | 'dalBatch' | 'paratha' | 'lassiBatch';
+export type Use = 'chai' | 'dough' | 'dalBatch' | 'paratha' | 'lassiBatch' | 'egg' | 'omeletteMasala' | 'curryOnions' | 'curryChicken';
 
 export const ITEMS = suppliesData.items as unknown as Record<Item, ItemInfo>;
 export const ITEM_LIST = Object.keys(ITEMS) as Item[];

@@ -98,6 +98,22 @@ export type Signal =
   | 'bought_fridge'
   | 'built_walls'
   | 'roofing_ordered'
+  // non-veg
+  | 'whisked'
+  | 'chicken_in'
+  | 'curry_served'
+  | 'stirred'
+  | 'onions_in'
+  | 'egg_crack'
+  | 'omelette_poured'
+  | 'omelette_plated'
+  | 'omelette_served'
+  | 'curry_catching'
+  | 'onions_golden'
+  | 'curry_burnt'
+  | 'curry_ready'
+  | 'flip_omelette'
+  | 'omelette_burning'
   | 'angry'
   | 'paid';
 

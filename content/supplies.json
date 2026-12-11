@@ -140,6 +140,18 @@
     "lassiBatch": {
       "curd": 1,
       "milk": 0.25
+    },
+    "egg": {
+      "eggs": 1
+    },
+    "omeletteMasala": {
+      "onion": 0.05
+    },
+    "curryOnions": {
+      "onion": 0.5
+    },
+    "curryChicken": {
+      "chicken": 1
     }
   },
   "gasPerBurnerSec": 0.03,

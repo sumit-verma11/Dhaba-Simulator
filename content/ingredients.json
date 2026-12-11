@@ -10,7 +10,9 @@
     "dalBatch": 15,
     "ghee": 4,
     "butter": 5,
-    "malai": 4
+    "malai": 4,
+    "omeletteOil": 3,
+    "curryMasala": 45
   },
   "stock": {
     "thalis": 6,
