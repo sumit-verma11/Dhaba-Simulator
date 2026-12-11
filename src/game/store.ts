@@ -21,7 +21,7 @@ import { CHOTU, newChotu } from './staff';
 import { clapPhase } from './roti';
 import { DEFAULT_SETTINGS, makeSave, readSave, writeSave, clearSave, type SaveGame, type Settings } from './save';
 import { signalsFor, type Signal } from './signals';
-import { laneObstacles, newTraffic, stepTraffic, type Traffic } from './traffic';
+import { laneObstacles, newTraffic, blockedBays, stepTraffic, type Traffic } from './traffic';
 import { DAY_START_MIN, advanceMinutes, isDayOver } from './time';
 
 export type Toast = { id: number; text: string };
@@ -208,7 +208,14 @@ export const useGame = create<GameState>((set, get) => {
       const s = get();
       // the highway keeps moving behind the start screen; otherwise it pauses with the game
       if (s.started && (!s.playing || s.phoneOpen || s.report)) return;
-      set({ traffic: stepTraffic(s.traffic, dt, laneObstacles(s.kitchen.diner.trucks)) });
+      const traffic = stepTraffic(s.traffic, dt, laneObstacles(s.kitchen.diner.trucks));
+      // which parked vehicles must wait for a gap before pulling out (only matters while one is leaving)
+      const leaving = s.kitchen.diner.trucks.some((t) => t.phase === 'departing');
+      const blocked = leaving ? blockedBays(traffic) : [];
+      const was = s.kitchen.diner.pullOutBlocked ?? [];
+      if (blocked.join() !== was.join()) {
+        set({ traffic, kitchen: { ...s.kitchen, diner: { ...s.kitchen.diner, pullOutBlocked: blocked } } });
+      } else set({ traffic });
     },
 
     tick: (dt) => {

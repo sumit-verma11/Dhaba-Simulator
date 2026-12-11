@@ -69,6 +69,32 @@ export function laneObstacles(trucks: Truck[]): Obstacle[] {
   return out;
 }
 
+/** Seconds a vehicle joining from the lot needs before a car on the near lane reaches the joining point. */
+export const PULL_OUT_GAP_SEC = 4.5;
+const PULL_OUT_MIN_GAP = 25; // metres, even for slow traffic
+
+/** Bays whose vehicles must wait at the lot exit: a near-lane car is at, or too soon to reach, the point
+ * where they join (just past their bay). */
+export function blockedBays(tr: Traffic): number[] {
+  const out: number[] = [];
+  BAYS.forEach((bayX, bay) => {
+    const join = bayX + 3;
+    for (const c of tr.cars) {
+      if (c.lane !== 1) continue;
+      let behind = join - c.x; // distance until this car's front reaches the joining point
+      if (behind < -ROAD_HALF) behind += 2 * ROAD_HALF;
+      if (behind > ROAD_HALF) behind -= 2 * ROAD_HALF;
+      const passing = behind <= 0 && behind > -(c.length + 6);
+      const coming = behind > 0 && behind < Math.max(PULL_OUT_MIN_GAP, c.speed * PULL_OUT_GAP_SEC);
+      if (passing || coming) {
+        out.push(bay);
+        return;
+      }
+    }
+  });
+  return out;
+}
+
 /** The Intelligent Driver Model: acceleration given speed, top speed, gap and closing speed. */
 export function idm(speed: number, top: number, gap: number, closing: number): number {
   const desired = MIN_GAP + speed * HEADWAY + (speed * closing) / (2 * Math.sqrt(ACCEL * COMFORT_BRAKE));

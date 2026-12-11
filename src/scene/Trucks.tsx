@@ -7,7 +7,7 @@ import { useGame } from '../game/store';
 import { sunElevation } from '../game/time';
 import { pose, usePerson } from './People';
 import { studentLook } from './looks';
-import { DEPART_SEC, DRIVE_SEC, type Truck, type VehicleKind } from '../game/customers';
+import { DEPART_SEC, DRIVE_SEC, PULL_OUT_T, type Truck, type VehicleKind } from '../game/customers';
 import { arrivalRoute, departureRoute, reverseRoute } from './layout';
 import { lookFor, sideTexture, tailboardTexture } from './truckArt';
 
@@ -174,6 +174,7 @@ function ParkedTruck({ truck }: { truck: Truck }) {
         <VehicleModel kind={vehicle} look={truck.look} />
         {vehicle === 'bike' && <RidersWhileMoving truck={truck} />}
         <Headlights kind={vehicle} />
+        <Indicator truck={truck} />
       </group>
       <RigidBody ref={body} type="kinematicPosition" colliders={false} position={[0, -50, 0]}>
         <CuboidCollider args={COLLIDERS[vehicle]} />
@@ -196,7 +197,50 @@ function RidersWhileMoving({ truck }: { truck: Truck }) {
   );
 }
 
+/** The right indicator blinks while a leaving vehicle reverses out and waits at the exit for a gap
+ * (it turns right onto the near lane). Bikes have no indicator; riders just look. */
+function Indicator({ truck }: { truck: Truck }) {
+  const ref = useRef<THREE.Group>(null);
+  useFrame(({ clock }) => {
+    const live = useGame.getState().kitchen.diner.trucks.find((t) => t.id === truck.id);
+    const on = !!live && live.phase === 'departing' && live.t <= PULL_OUT_T + 0.8;
+    if (ref.current) ref.current.visible = on && Math.floor(clock.elapsedTime * 2.6) % 2 === 0; // ~80 blinks a minute
+  });
+  if (truck.vehicle === 'bike') return null;
+  const big = truck.vehicle === 'truck';
+  const x = big ? -1.22 : -0.86;
+  const front = big ? 3.85 : 2.0;
+  const back = big ? -3.8 : -1.95;
+  return (
+    <group ref={ref} visible={false}>
+      {[front, back].map((z) => (
+        <mesh key={z} position={[x, big ? 0.95 : 0.7, z]}>
+          <boxGeometry args={[0.12, 0.1, 0.06]} />
+          <meshBasicMaterial color="#ffa000" toneMapped={false} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
 const NIGHT = -0.05; // sun elevation below which headlights are on
+
+/** A soft round falloff for the light pools (bright middle fading to nothing at the rim). */
+let poolTexture: THREE.Texture | null = null;
+function pool() {
+  if (poolTexture || typeof document === 'undefined') return poolTexture;
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d')!;
+  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grad.addColorStop(0, 'rgba(255,255,255,1)');
+  grad.addColorStop(0.45, 'rgba(255,255,255,0.55)');
+  grad.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 64, 64);
+  poolTexture = new THREE.CanvasTexture(c);
+  return poolTexture;
+}
 
 /** Pools of headlight on the road ahead, shown after dark. Cheap fake light: no real lamps. */
 export function Headlights({ kind }: { kind: VehicleKind }) {
@@ -211,7 +255,7 @@ export function Headlights({ kind }: { kind: VehicleKind }) {
       {beams.map((x) => (
         <mesh key={x} position={[x * 0.6, 0.03, front + 5]} rotation={[-Math.PI / 2, 0, 0]} scale={[1, 2.6, 1]}>
           <circleGeometry args={[kind === 'bike' ? 1.1 : 1.6, 20]} />
-          <meshBasicMaterial color="#fff2b0" transparent opacity={0.4} blending={THREE.AdditiveBlending} depthWrite={false} />
+          <meshBasicMaterial color="#ffe9a8" map={pool()} transparent opacity={0.55} blending={THREE.AdditiveBlending} depthWrite={false} />
         </mesh>
       ))}
     </group>

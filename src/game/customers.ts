@@ -53,6 +53,7 @@ export type Truck = {
   phase: 'arriving' | 'parked' | 'departing';
   t: number; // seconds in the current phase
   look: number; // which paint scheme
+  waited?: number; // seconds spent at the lot exit waiting for a gap in highway traffic
 };
 
 /** What the rest of the game decides about arrivals: which dishes are on the menu, how loved we are. */
@@ -68,6 +69,7 @@ export type Diner = {
   stats: DayStats;
   dirty: Record<number, Dishes>; // dirty dishes left on each charpai (by seat)
   dirtySec: Record<number, number>; // how long each pile has been sitting there
+  pullOutBlocked?: number[]; // bays whose vehicles can't join the highway right now (set from traffic)
 };
 
 export type DinerEvent =
@@ -76,12 +78,17 @@ export type DinerEvent =
   | { type: 'seated_from_queue'; customer: Customer }
   | { type: 'parked'; truck: Truck }
   | { type: 'departed'; truck: Truck }
+  | { type: 'pulled_out'; truck: Truck; waited: number }
   | { type: 'paid'; customer: Customer; amount: number; tip: number }
   | { type: 'angry'; customer: Customer };
 
 export const WALK_SEC = 7; // bay to charpai
 export const DRIVE_SEC = 12; // highway to parking bay
 export const DEPART_SEC = 12; // reverse out and drive away
+/** Seconds into departing when a vehicle has reversed out and must wait for a gap to join the highway. */
+export const PULL_OUT_T = 0.3 * DEPART_SEC;
+/** After this long at the exit a driver noses out anyway (traffic brakes for them). */
+export const MAX_PULL_OUT_WAIT = 20;
 export const BAY_COUNT = 8; // 4 charpais plus up to 3 waiting parties, and one spare
 export const EAT_SEC = 18;
 export const QUEUE_MAX = 3; // parties that will stand and wait for a charpai
@@ -313,7 +320,15 @@ export function stepDiner(
   const parkedNow = new Set<number>();
   const trucks: Truck[] = [];
   for (const t of diner.trucks) {
-    const next = { ...t, t: t.t + dt };
+    let next = { ...t, t: t.t + dt };
+    if (t.phase === 'departing' && t.t <= PULL_OUT_T && next.t > PULL_OUT_T) {
+      if (diner.pullOutBlocked?.includes(t.bay) && (t.waited ?? 0) < MAX_PULL_OUT_WAIT) {
+        // hold at the lot exit, indicator on, until the near lane is clear
+        next = { ...next, t: PULL_OUT_T, waited: (t.waited ?? 0) + dt };
+      } else {
+        events.push({ type: 'pulled_out', truck: next, waited: t.waited ?? 0 });
+      }
+    }
     if (t.phase === 'arriving' && next.t >= DRIVE_SEC) {
       const parked = { ...next, phase: 'parked' as const, t: 0 };
       parkedNow.add(t.id);

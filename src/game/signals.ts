@@ -65,6 +65,7 @@ export type Signal =
   | 'arrived'
   | 'parked'
   | 'departed'
+  | 'horn_wait'
   | 'angry'
   | 'paid';
 

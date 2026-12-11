@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { idm, laneObstacles, newTraffic, stepTraffic, LENGTH, type Traffic } from '../src/game/traffic';
-import { DRIVE_SEC, DEPART_SEC, type Truck } from '../src/game/customers';
+import { blockedBays, idm, laneObstacles, newTraffic, stepTraffic, LENGTH, type Traffic } from '../src/game/traffic';
+import { DRIVE_SEC, DEPART_SEC, MAX_PULL_OUT_WAIT, PULL_OUT_T, newDiner, stepDiner, type Diner, type Truck } from '../src/game/customers';
 import { BAYS } from '../src/game/geometry';
 
 const run = (tr: Traffic, sec: number, trucksAt: (t: number) => Truck[]) => {
@@ -68,5 +68,46 @@ describe('highway traffic', () => {
     expect(laneObstacles([{ id: 1, bay: 0, vehicle: 'car', phase: 'parked', t: 0, look: 0 }])).toHaveLength(0);
     expect(laneObstacles([{ id: 1, bay: 0, vehicle: 'car', phase: 'arriving', t: DRIVE_SEC * 0.95, look: 0 }])).toHaveLength(0);
     expect(laneObstacles([{ id: 1, bay: 0, vehicle: 'car', phase: 'arriving', t: 1, look: 0 }])).toHaveLength(1);
+  });
+});
+
+describe('pulling out onto the highway', () => {
+  const lane1 = (x: number, speed = 15): Traffic => ({ cars: [{ id: 0, kind: 'truck', lane: 1, x, speed, top: 15, length: LENGTH.truck, look: 1 }] });
+  const join = BAYS[0] + 3;
+
+  it('a bay is blocked while a near-lane car is close, passing, or coming fast', () => {
+    expect(blockedBays(lane1(join - 30))).toContain(0); // 2 s away at 15 m/s
+    expect(blockedBays(lane1(join + 2))).toContain(0); // alongside the exit right now
+    expect(blockedBays(lane1(join - 120))).not.toContain(0); // 8 s away: go
+    expect(blockedBays(lane1(join + 20))).not.toContain(0); // already gone by
+    expect(blockedBays(lane1(join - 20, 1))).toContain(0); // crawling, but too close
+  });
+
+  it('far-lane traffic never blocks (the dhaba is on the near side)', () => {
+    const tr: Traffic = { cars: [{ id: 0, kind: 'car', lane: -1, x: join, speed: 20, top: 20, length: LENGTH.car, look: 1 }] };
+    expect(blockedBays(tr)).toEqual([]);
+  });
+
+  const leaving = (waited = 0): Truck => ({ id: 1, bay: 0, vehicle: 'truck', phase: 'departing', t: PULL_OUT_T - 0.05, look: 1, waited });
+
+  it('a leaving vehicle holds at the exit while blocked, then pulls out and toots if it waited', () => {
+    let d: Diner = { ...newDiner(100000), trucks: [leaving()], pullOutBlocked: [0] };
+    for (let i = 0; i < 30; i++) d = stepDiner(d, 0.1, 600, 4).diner;
+    expect(d.trucks[0].t).toBeCloseTo(PULL_OUT_T);
+    expect(d.trucks[0].waited).toBeGreaterThan(2.5);
+    d = { ...d, pullOutBlocked: [] };
+    const step = stepDiner(d, 0.1, 600, 4);
+    expect(step.diner.trucks[0].t).toBeGreaterThan(PULL_OUT_T);
+    const out = step.events.find((e) => e.type === 'pulled_out');
+    expect(out && out.type === 'pulled_out' && out.waited).toBeGreaterThan(2.5);
+  });
+
+  it('a vehicle waiting too long noses out anyway, and other bays are not held', () => {
+    let d: Diner = { ...newDiner(100000), trucks: [leaving(MAX_PULL_OUT_WAIT)], pullOutBlocked: [0] };
+    d = stepDiner(d, 0.1, 600, 4).diner;
+    expect(d.trucks[0].t).toBeGreaterThan(PULL_OUT_T);
+    d = { ...newDiner(100000), trucks: [leaving()], pullOutBlocked: [3] };
+    d = stepDiner(d, 0.1, 600, 4).diner;
+    expect(d.trucks[0].t).toBeGreaterThan(PULL_OUT_T);
   });
 });

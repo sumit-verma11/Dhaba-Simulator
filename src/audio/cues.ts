@@ -25,6 +25,7 @@ const CUES: Partial<Record<Signal, SoundName>> = {
   spilled: 'spill',
   roti_burnt: 'miss',
   arrived: 'horn',
+  horn_wait: 'horn',
   parked: 'brake',
   departed: 'engine',
   angry: 'grumble',

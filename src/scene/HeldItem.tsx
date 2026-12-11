@@ -1,5 +1,5 @@
-import { useRef } from 'react';
-import { useFrame, useThree } from '@react-three/fiber';
+import { useEffect, useRef, useState } from 'react';
+import { useFrame, useThree, type ThreeElements } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useGame } from '../game/store';
 import { CHAI_WARM_SEC, FOOD_WARM_SEC, type Held } from '../game/kitchen';
@@ -154,70 +154,133 @@ function Contents({ held }: { held: Held }) {
   }
 }
 
-const SKIN = '#9c6a45';
+const SKIN = '#86563a';
 const SLEEVE = '#e8e2d0';
 
-/** The player's own hand and forearm: under a small item, or gripping the rim of a thali with the thumb on top. */
-function Hand({ wide }: { wide: boolean }) {
-  if (wide) {
-    return (
-      <group position={[0.2, -0.045, 0.06]} rotation={[0.35, 0, 0]}>
-        <mesh position={[0.012, -0.03, 0]}>
-          <boxGeometry args={[0.03, 0.07, 0.085]} />
-          <meshStandardMaterial color={SKIN} roughness={0.7} />
-        </mesh>
-        {/* thumb over the rim */}
-        <mesh position={[-0.012, 0.012, -0.01]}>
-          <boxGeometry args={[0.045, 0.016, 0.024]} />
-          <meshStandardMaterial color={SKIN} roughness={0.7} />
-        </mesh>
-        <mesh position={[0.05, -0.1, 0.13]} rotation={[0.7, 0, -0.35]}>
-          <boxGeometry args={[0.075, 0.075, 0.26]} />
-          <meshStandardMaterial color={SLEEVE} roughness={0.9} />
-        </mesh>
-      </group>
-    );
-  }
+const skinMat = new THREE.MeshStandardMaterial({ color: SKIN, roughness: 0.65 });
+const sleeveMat = new THREE.MeshStandardMaterial({ color: SLEEVE, roughness: 0.9 });
+const nailMat = new THREE.MeshStandardMaterial({ color: '#d9a98a', roughness: 0.4 });
+
+/** One finger: three rounded segments, each bent by `curl` radians toward the palm (-y) at its knuckle. */
+function Finger({ length, curl, ...props }: { length: number; curl: number } & ThreeElements['group']) {
+  const seg = [length * 0.42, length * 0.32, length * 0.26];
+  const r = 0.0085;
   return (
-    <group position={[0.005, -0.075, 0.02]}>
-      <mesh>
-        <boxGeometry args={[0.075, 0.03, 0.085]} />
-        <meshStandardMaterial color={SKIN} roughness={0.7} />
+    <group {...props}>
+      <group rotation={[-curl, 0, 0]}>
+        <mesh position={[0, 0, -seg[0] / 2]} rotation={[Math.PI / 2, 0, 0]} material={skinMat}>
+          <capsuleGeometry args={[r, seg[0] - r, 3, 8]} />
+        </mesh>
+        <group position={[0, 0, -seg[0]]} rotation={[-curl, 0, 0]}>
+          <mesh position={[0, 0, -seg[1] / 2]} rotation={[Math.PI / 2, 0, 0]} material={skinMat}>
+            <capsuleGeometry args={[r * 0.95, seg[1] - r, 3, 8]} />
+          </mesh>
+          <group position={[0, 0, -seg[1]]} rotation={[-curl * 0.8, 0, 0]}>
+            <mesh position={[0, 0, -seg[2] / 2]} rotation={[Math.PI / 2, 0, 0]} material={skinMat}>
+              <capsuleGeometry args={[r * 0.88, seg[2] - r, 3, 8]} />
+            </mesh>
+            <mesh position={[0, 0.006, -seg[2] + 0.004]} scale={[1, 0.35, 1.2]} material={nailMat}>
+              <sphereGeometry args={[0.0065, 8, 6]} />
+            </mesh>
+          </group>
+        </group>
+      </group>
+    </group>
+  );
+}
+
+/** A right hand (back of the hand +y, fingers toward -z, thumb on the -x side): palm, four curled fingers and
+ * a thumb, on a forearm in a kurta sleeve with a cuff. */
+function RightHand({ curl, thumb }: { curl: number; thumb: [number, number, number] }) {
+  return (
+    <group>
+      {/* palm: a soft slab, knuckles forward (-z) */}
+      <mesh scale={[1, 0.38, 1.05]} material={skinMat}>
+        <sphereGeometry args={[0.045, 16, 12]} />
       </mesh>
-      <mesh position={[-0.042, 0.03, 0]}>
-        <boxGeometry args={[0.02, 0.06, 0.07]} />
-        <meshStandardMaterial color={SKIN} roughness={0.7} />
+      {[-0.027, -0.009, 0.009, 0.026].map((x, i) => (
+        <Finger key={x} position={[x, 0.002, -0.04]} length={[0.072, 0.08, 0.075, 0.06][i]} curl={curl} />
+      ))}
+      <Finger position={[-0.04, -0.004, 0.0]} rotation={thumb} length={0.06} curl={curl * 0.5} />
+      {/* wrist, forearm and sleeve */}
+      <mesh position={[0, -0.004, 0.06]} rotation={[Math.PI / 2, 0, 0]} scale={[1, 1, 0.7]} material={skinMat}>
+        <capsuleGeometry args={[0.03, 0.06, 4, 12]} />
       </mesh>
-      <mesh position={[0.03, -0.06, 0.16]} rotation={[0.55, 0, 0.15]}>
-        <boxGeometry args={[0.075, 0.075, 0.26]} />
-        <meshStandardMaterial color={SLEEVE} roughness={0.9} />
+      <mesh position={[0, -0.01, 0.2]} rotation={[Math.PI / 2, 0, 0]} material={sleeveMat}>
+        <cylinderGeometry args={[0.048, 0.045, 0.22, 16]} />
+      </mesh>
+      <mesh position={[0, -0.01, 0.095]} rotation={[Math.PI / 2, 0, 0]} material={sleeveMat}>
+        <torusGeometry args={[0.044, 0.008, 6, 18]} />
       </mesh>
     </group>
   );
 }
 
-/** Whatever the player is holding, shown in the lower right of their view. */
+/** The player's own hand and forearm: under a small item, or gripping the rim of a thali with the thumb on top. */
+function Hand({ wide }: { wide: boolean }) {
+  if (wide) {
+    // at the thali's right rim: palm up under it, fingers curling up round the rim, thumb pressing on top
+    return (
+      <group position={[0.185, -0.022, 0.02]} rotation={[0.25, 0.75, 0]}>
+        <group rotation={[0, 0, Math.PI]}>
+          <RightHand curl={0.75} thumb={[0.9, 0.5, 0]} />
+        </group>
+      </group>
+    );
+  }
+  // wrapped round the right side of a glass or bowl: palm toward it, fingers curling round its front
+  return (
+    <group position={[0.06, -0.01, 0.01]} rotation={[0.15, 0.35, -Math.PI / 2]}>
+      <RightHand curl={0.75} thumb={[0.3, 0.9, 0]} />
+    </group>
+  );
+}
+
+/** Seconds a pick-up or put-down movement takes. */
+const REACH_SEC = 0.28;
+const reachFrom = new THREE.Vector3(0.05, -0.32, -0.28); // where the hand comes up from, relative to rest
+const ease = (x: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
+
+/** Whatever the player is holding, shown in the lower right of their view. Picking something up, the hand
+ * comes up from below with it; putting it down, the hand reaches forward and drops away. */
 export function HeldItem() {
   const held = useGame((s) => s.kitchen.held);
   const cinematic = useGame((s) => s.cinematic);
   const group = useRef<THREE.Group>(null);
   const camera = useThree((s) => s.camera);
+  // the last thing held, kept on screen through the put-down movement
+  const [shown, setShown] = useState(held);
+  const change = useRef({ at: -1, putting: false });
+  const clockRef = useRef(0);
+  useEffect(() => {
+    change.current = { at: clockRef.current, putting: !held };
+    if (held) setShown(held);
+  }, [held]);
 
   useFrame(({ clock }) => {
+    clockRef.current = clock.elapsedTime;
     const g = group.current;
     if (!g) return;
+    const k = change.current.at < 0 ? 1 : (clock.elapsedTime - change.current.at) / REACH_SEC;
     target.copy(offset);
+    if (change.current.putting) {
+      // reach forward and down, then gone
+      target.addScaledVector(reachFrom, -0.4 * ease(k)).y -= 0.25 * ease(k) * ease(k);
+      if (k >= 1 && shown) setShown(null);
+    } else {
+      target.addScaledVector(reachFrom, 1 - ease(k));
+    }
     target.y += Math.sin(clock.elapsedTime * 2) * 0.004; // gentle hand sway
     camera.localToWorld(target);
     g.position.copy(target);
     g.quaternion.copy(camera.quaternion);
   });
 
-  if (!held || cinematic) return null;
+  if (!shown || cinematic) return null;
   return (
     <group ref={group}>
-      <Contents held={held} />
-      <Hand wide={held.kind === 'thali' || held.kind === 'dirty'} />
+      <Contents held={shown} />
+      <Hand wide={shown.kind === 'thali' || shown.kind === 'dirty'} />
     </group>
   );
 }

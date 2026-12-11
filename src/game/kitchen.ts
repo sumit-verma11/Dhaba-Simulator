@@ -592,6 +592,7 @@ export function stepKitchen(s: KitchenState, dt: number, minutes: number): { sta
       events.push({ message: who, signal: 'parked' });
     }
     if (e.type === 'departed') events.push({ signal: 'departed' });
+    if (e.type === 'pulled_out' && e.waited > 2) events.push({ signal: 'horn_wait' }); // a toot of thanks after a long wait
     if (e.type === 'queued') events.push({ message: 'No free charpai! They are standing and waiting. Clear one fast', signal: 'queued' });
     if (e.type === 'seated_from_queue') events.push({ message: 'A charpai is free. The waiting party sits down', signal: 'seated' });
     if (e.type === 'angry' || e.type === 'paid') {
