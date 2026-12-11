@@ -75,7 +75,7 @@ export function parseSave(raw: string | null): SaveGame | null {
     const e = s.estate;
     const estate =
       e && Array.isArray(e.roof) && e.roof.length === 4 && e.generator && typeof e.monsoonDay === 'number'
-        ? { ...newEstate(), ...e, generator: { ...newEstate().generator, ...e.generator } }
+        ? { ...newEstate(), ...e, generator: { ...newEstate().generator, ...e.generator }, decisions: { ...(e.decisions ?? {}) } }
         : newEstate();
     return {
       version: SAVE_VERSION,

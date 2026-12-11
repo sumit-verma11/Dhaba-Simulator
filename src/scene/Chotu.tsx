@@ -1,4 +1,5 @@
 import { useRef } from 'react';
+import { useWet } from './wetness';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useGame } from '../game/store';
@@ -44,6 +45,7 @@ function along(a: [number, number], b: [number, number], k: number): { p: [numbe
 
 function ChotuFigure() {
   const { model, rig } = usePerson('person_chotu', CHOTU_LOOK);
+  useWet(model);
   const group = useRef<THREE.Group>(null);
   const stack = useRef<THREE.Group>(null);
 

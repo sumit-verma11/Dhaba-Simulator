@@ -1,0 +1,43 @@
+{
+  "malhotra": {
+    "from": "Malhotra · Highway Plaza",
+    "lines": [
+      "Namaste ji. Malhotra here, from Highway Plaza. We met at your counter.",
+      "Three floods in one monsoon. A roof that blows away. Diesel, fridges, brick walls... it never ends with these old dhabas.",
+      "Fifteen lakh for the land. And today, right now, fifty thousand as a token, just for thinking about it. No obligation.",
+      "So? What do I tell my people?"
+    ],
+    "options": [
+      {
+        "id": "refuse",
+        "label": "Tear up the cheque",
+        "rating": 0.15,
+        "cash": 0,
+        "message": "You tore up Malhotra's cheque. The truckers heard by evening",
+        "reply": {
+          "from": "Bauji",
+          "lines": [
+            "You tore it up? In front of him? Ha! Your Dadaji did the same thing in 1991, in that same spot.",
+            "Word travels fast on the CB radio. Every driver on NH-44 knows the dhaba is not for sale.",
+            "Now if you are staying, build it pucca. Brick walls, so the next storm does not take the roof."
+          ]
+        }
+      },
+      {
+        "id": "token",
+        "label": "Take the ₹50,000 token",
+        "rating": -0.25,
+        "cash": 50000,
+        "message": "You took Malhotra's ₹50,000 token. People are talking",
+        "reply": {
+          "from": "Bauji",
+          "lines": [
+            "You took his money? Beta... a token is a promise, whatever he says. Highway Plaza does not give money away.",
+            "The drivers are saying the dhaba will be a plaza by winter. Some of them will not come back.",
+            "Use it well, then. Build it pucca, brick walls, so at least the roof stays on. And keep that fifty thousand ready. He will be back for it."
+          ]
+        }
+      }
+    ]
+  }
+}

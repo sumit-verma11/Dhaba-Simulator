@@ -19,6 +19,7 @@ import {
 import { ITEMS, incoming, overnight, placeOrder, setRaju as setRajuLitres, type Item } from './pantry';
 import { ESTATE, buy, dawn, neighboursRebuild, newEstate, overnightSpoil, owns, type Upgrade } from './estate';
 import { roadClosed, type Season } from './weather';
+import { CHOICES, applyChoice, type ChoiceId } from './choices';
 import type { Review } from './reputation';
 import { CHOTU, newChotu } from './staff';
 import { clapPhase } from './roti';
@@ -37,7 +38,8 @@ export type DayReport = {
   hygiene: number;
   reviews: Review[];
 };
-export type PhoneCall = { from: string; lines: string[]; index: number };
+/** A call: lines read one by one; a call with a choice ends with options instead of hanging up. */
+export type PhoneCall = { from: string; lines: string[]; index: number; choice?: ChoiceId; then?: PhoneCall };
 /** Sounds to play: gameplay signals plus a few UI sounds. Read by the audio layer. */
 export type Cue = { id: number; signals: Signal[]; ui: ('ring' | 'mission')[] };
 
@@ -70,6 +72,7 @@ export type GameState = {
   use: (target: Target, clapPhaseOverride?: number) => void;
   say: (text: string) => void;
   nextLine: () => void;
+  choose: (option: string) => void;
   newGame: () => void;
   continueGame: () => void;
   startNextDay: () => void;
@@ -172,7 +175,10 @@ export const useGame = create<GameState>((set, get) => {
     const swing = r.completed.reduce((sum, m) => sum + (m.rating ? (m.good ? m.rating : -m.rating) : 0), 0);
     if (swing) k = { ...k, rep: { ...k.rep, rating: Math.max(1, Math.min(5, k.rep.rating + swing)) } };
     const lines = r.completed.flatMap((m) => (m.good ? m.done : m.doneBad ?? m.done));
-    const call: PhoneCall = { from: 'Bauji', lines, index: 0 };
+    // a story choice: Malhotra calls after Bauji has had his say
+    const choiceId = r.completed.find((m) => m.good && m.choice && CHOICES[m.choice as ChoiceId])?.choice as ChoiceId | undefined;
+    const choiceCall: PhoneCall | undefined = choiceId ? { from: CHOICES[choiceId].from, lines: CHOICES[choiceId].lines, index: 0, choice: choiceId } : undefined;
+    const call: PhoneCall = { from: 'Bauji', lines, index: 0, ...(choiceCall ? { then: choiceCall } : {}) };
     const missions = rollChapter(get().missions);
     // a mission's effect happens at the end of its scene (the neighbours are seen fixing the roof), or at once
     const effect = r.completed.find((m) => m.good && m.effect)?.effect ?? null;
@@ -332,7 +338,23 @@ export const useGame = create<GameState>((set, get) => {
     nextLine: () => {
       const c = get().call;
       if (!c) return;
-      set({ call: c.index + 1 < c.lines.length ? { ...c, index: c.index + 1 } : null });
+      if (c.index + 1 < c.lines.length) return set({ call: { ...c, index: c.index + 1 } });
+      if (c.choice) return; // waiting for an answer
+      set({ call: c.then ?? null, ...(c.then ? { cue: { id: ++cueId, signals: [], ui: ['ring'] } } : {}) });
+    },
+    choose: (option) => {
+      const c = get().call;
+      if (!c?.choice || c.index + 1 < c.lines.length) return;
+      const r = applyChoice(get().kitchen, c.choice, option);
+      if (!r) return;
+      set({
+        kitchen: r.kitchen,
+        call: { from: r.picked.reply.from, lines: r.picked.reply.lines, index: 0 },
+        cue: { id: ++cueId, signals: [r.picked.rating >= 0 ? 'choice_good' : 'choice_bad'], ui: ['ring'] },
+      });
+      get().say(r.picked.message);
+      syncRules();
+      save();
     },
 
     newGame: () => {

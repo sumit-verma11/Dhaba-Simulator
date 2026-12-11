@@ -18,6 +18,7 @@ export type Estate = {
   flood: { peak: number; served: number } | null; // the flood happening now
   poweredOffMin: number; // game minutes today the fridge spent without power (spoils the chicken)
   repairs: number[]; // hammer hits so far on each broken section
+  decisions: Record<string, string>; // story choices made on the phone (e.g. malhotra: 'refuse')
 };
 
 type Data = {
@@ -40,6 +41,7 @@ export const newEstate = (): Estate => ({
   flood: null,
   poweredOffMin: 0,
   repairs: [0, 0, 0, 0],
+  decisions: {},
 });
 
 /** Seats under a broken roof section while rain is heavy enough to drip through. */

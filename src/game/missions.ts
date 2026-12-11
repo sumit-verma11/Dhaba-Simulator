@@ -28,6 +28,7 @@ export type Mission = {
   badScene?: string;
   rating?: number; // rating change on a good outcome (and minus this on a bad one)
   effect?: 'neighbours_rebuild'; // something that happens to the dhaba when it completes
+  choice?: string; // a call with options follows Bauji's lines (content/choices.json)
 };
 export type Unlocks = { dishes: Dish[]; customers: CustomerKind[]; staff?: boolean; season?: 'monsoon' };
 export type Chapter = { id: string; title: string; intro: string[]; unlocks: Unlocks; missions: Mission[] };

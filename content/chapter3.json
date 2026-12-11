@@ -148,10 +148,10 @@
       "reward": 1000,
       "scene": "chain_offer",
       "done": [
-        "Malhotra from Highway Plaza came? With a cheque? Fifteen lakh?",
-        "Beta, your Dadaji was offered money for this land in 1991 and 2004 too. Both times he tore up the cheque.",
-        "It is your dhaba now. But if you are staying, build it pucca. Brick walls, so the next storm does not take the roof."
-      ]
+        "Malhotra from Highway Plaza came here? With a cheque? Fifteen lakh?",
+        "He will call you. Whatever you decide, decide it yourself, beta. It is your dhaba now."
+      ],
+      "choice": "malhotra"
     },
     {
       "id": "brick_walls",

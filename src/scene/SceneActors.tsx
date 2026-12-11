@@ -1,4 +1,5 @@
 // People and vehicles that appear only in cinematic scenes (content/scenes.json): the neighbours who
+import { useWet } from './wetness';
 // rebuild the roof, Malhotra and his SUV, drivers wading in from the flooded highway.
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
@@ -48,6 +49,7 @@ function Carry({ what }: { what: Actor['carry'] }) {
 function SceneActor({ actor, index }: { actor: Actor; index: number }) {
   const who = SCENE_LOOKS[actor.look] ?? SCENE_LOOKS.gurnam;
   const { model, rig } = usePerson(who.model, who.look);
+  useWet(model);
   const group = useRef<THREE.Group>(null);
   useFrame(({ clock }) => {
     const c = useGame.getState().cinematic;

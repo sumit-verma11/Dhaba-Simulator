@@ -98,6 +98,8 @@ export type Signal =
   | 'bought_fridge'
   | 'built_walls'
   | 'roofing_ordered'
+  | 'choice_good'
+  | 'choice_bad'
   // non-veg
   | 'whisked'
   | 'stroke_hammer'

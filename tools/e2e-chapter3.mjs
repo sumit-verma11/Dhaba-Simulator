@@ -272,6 +272,21 @@ try {
   await settle(1500);
   await shot('ch3-scene-offer');
   await until(() => window.__game.getState().cinematic === null, 'offer scene over');
+  // Bauji first, then Malhotra calls and asks
+  const before = await game(() => window.__game.getState().kitchen.rep.rating);
+  await game(() => {
+    for (let i = 0; i < 20 && !window.__game.getState().call?.choice; i++) window.__game.getState().nextLine();
+    for (let i = 0; i < 20; i++) window.__game.getState().nextLine(); // stays on the question
+  });
+  const asking = await game(() => window.__game.getState().call);
+  check(asking?.from.includes('Malhotra') && asking.index === asking.lines.length - 1, 'Malhotra calls and asks for an answer');
+  await settle(400);
+  await shot('ch3-malhotra-choice');
+  await page.click('[data-testid="choice-refuse"]');
+  const after = await game(() => window.__game.getState());
+  check(after.kitchen.estate.decisions.malhotra === 'refuse', 'tore up the cheque');
+  check(after.kitchen.rep.rating > before, `word spread: rating ${before.toFixed(2)} → ${after.kitchen.rep.rating.toFixed(2)}`);
+  check(after.call?.from === 'Bauji', 'Bauji calls back, proud');
   await game(() => window.__game.setState({ call: null }));
 
   // --- 11. brick walls ---

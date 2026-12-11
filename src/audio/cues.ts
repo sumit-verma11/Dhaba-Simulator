@@ -87,6 +87,8 @@ const CUES: Partial<Record<Signal, SoundName>> = {
   flip_omelette: 'bubble',
   omelette_burning: 'miss',
   omelette_plated: 'scrape',
+  choice_good: 'success',
+  choice_bad: 'grumble',
 };
 
 /** Sounds for a batch of signals, without repeats. `fail` stays silent. */

@@ -1,4 +1,5 @@
 import { useMemo, useRef } from 'react';
+import { useWet } from './wetness';
 import { useFrame, type ThreeElements } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
@@ -87,6 +88,7 @@ export function BikeRiders({ look, count = 2 }: { look: number; count?: number }
 
 function Rider({ position, seed }: { position: [number, number, number]; seed: number }) {
   const { model, rig } = usePerson('person_student', studentLook(seed));
+  useWet(model);
   useFrame(({ clock }) => {
     pose(rig, 'sit', clock.elapsedTime, 2);
     // astride: thighs forward and apart, hands on the bars

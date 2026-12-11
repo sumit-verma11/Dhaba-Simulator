@@ -1,4 +1,5 @@
 import { useRef, type RefObject } from 'react';
+import { useWet } from './wetness';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
@@ -73,6 +74,7 @@ function Bubble({ c }: { c: Customer }) {
 
 function MemberFigure({ c, member, index, count, bubble }: { c: Customer; member: Member; index: number; count: number; bubble?: RefObject<THREE.Group | null> }) {
   const { model, rig } = usePerson(member.model, member.look);
+  useWet(model);
   const group = useRef<THREE.Group>(null);
   const [dx, dz] = c.walkIn ? roadSpot(c.id) : doorSpot(c.bay, TYPES[c.kind]?.vehicle);
   const offset = (SEAT_OFFSETS[count] ?? SEAT_OFFSETS[1])[index] ?? 0;

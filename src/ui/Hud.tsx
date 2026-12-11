@@ -10,6 +10,7 @@ import { lockPointer } from '../scene/Player';
 import { PhoneApp, usePhoneKey } from './PhoneApp';
 import { hygieneLabel, starString } from '../game/reputation';
 import { powerOn, roadClosed } from '../game/weather';
+import { CHOICES } from '../game/choices';
 
 /** Rain, power and flood at a glance (monsoon only). */
 function WeatherChip() {
@@ -211,12 +212,20 @@ function DayReport() {
   );
 }
 
-/** Bauji on the phone. Space or Enter for the next line. */
+/** Bauji on the phone. Space or Enter for the next line; a call that asks something ends with options (1, 2). */
 function Phone() {
   const call = useGame((s) => s.call);
   const nextLine = useGame((s) => s.nextLine);
+  const choose = useGame((s) => s.choose);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      const c = useGame.getState().call;
+      const asking = c?.choice && c.index + 1 >= c.lines.length;
+      if (asking && (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3')) {
+        const opt = CHOICES[c.choice!].options[Number(e.code.slice(5)) - 1];
+        if (opt) useGame.getState().choose(opt.id);
+        return;
+      }
       if (e.code === 'Space' || e.code === 'Enter') {
         e.preventDefault();
         const g = useGame.getState();
@@ -228,13 +237,24 @@ function Phone() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
   if (!call) return null;
+  const asking = call.choice && call.index + 1 >= call.lines.length;
   return (
-    <div className="phone" onClick={nextLine}>
+    <div className={`phone ${asking ? 'asking' : ''}`} onClick={asking ? undefined : nextLine}>
       <div className="phone-from">📞 {call.from}</div>
       <div className="phone-line">{call.lines[call.index]}</div>
-      <div className="phone-hint">
-        {call.index + 1}/{call.lines.length} · Space to continue
-      </div>
+      {asking ? (
+        <div className="phone-choices">
+          {CHOICES[call.choice!].options.map((o, i) => (
+            <button type="button" key={o.id} onClick={() => choose(o.id)} data-testid={`choice-${o.id}`}>
+              <kbd>{i + 1}</kbd> {o.label}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <div className="phone-hint">
+          {call.index + 1}/{call.lines.length} · Space to continue
+        </div>
+      )}
     </div>
   );
 }

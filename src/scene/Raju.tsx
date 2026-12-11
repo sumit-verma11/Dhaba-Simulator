@@ -7,6 +7,7 @@ import { RAJU } from '../game/pantry';
 import { Model } from './ChaiStation';
 import { HIGHWAY_Z } from './layout';
 import { pose, usePerson } from './People';
+import { useWet } from './wetness';
 import { RAJU_LOOK } from './looks';
 
 const base = import.meta.env.BASE_URL;
@@ -29,6 +30,7 @@ export function RajuVisit() {
     return c;
   }, [scene]);
   const { model: raju, rig } = usePerson('trucker', RAJU_LOOK);
+  useWet(raju);
   const group = useRef<THREE.Group>(null);
   const rider = useRef<THREE.Group>(null);
 
