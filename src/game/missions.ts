@@ -2,6 +2,7 @@
 // Missions and dialogue live in content/chapter*.json.
 import chapter1 from '../../content/chapter1.json';
 import chapter2 from '../../content/chapter2.json';
+import chapter3 from '../../content/chapter3.json';
 import type { Signal } from './signals';
 import type { CustomerKind, Dish } from './customers';
 
@@ -26,8 +27,9 @@ export type Mission = {
   doneBad?: string[];
   badScene?: string;
   rating?: number; // rating change on a good outcome (and minus this on a bad one)
+  effect?: 'neighbours_rebuild'; // something that happens to the dhaba when it completes
 };
-export type Unlocks = { dishes: Dish[]; customers: CustomerKind[]; staff?: boolean };
+export type Unlocks = { dishes: Dish[]; customers: CustomerKind[]; staff?: boolean; season?: 'monsoon' };
 export type Chapter = { id: string; title: string; intro: string[]; unlocks: Unlocks; missions: Mission[] };
 
 /** intro: the chapter has begun but Bauji has not yet called to open it (it starts with the next day). */
@@ -35,7 +37,10 @@ export type MissionState = { chapter: string; index: number; progress: number; i
 
 export const CHAPTER_1 = chapter1 as Chapter;
 export const CHAPTER_2 = chapter2 as Chapter;
-export const CHAPTERS: Chapter[] = [CHAPTER_1, CHAPTER_2];
+export const CHAPTER_3 = chapter3 as unknown as Chapter;
+export const CHAPTERS: Chapter[] = [CHAPTER_1, CHAPTER_2, CHAPTER_3];
+/** 1, 2, 3... for the chapter the missions are in. */
+export const chapterNumber = (s: MissionState) => CHAPTERS.indexOf(chapterOf(s)) + 1;
 
 export const chapterOf = (s: MissionState): Chapter => CHAPTERS.find((c) => c.id === s.chapter) ?? CHAPTER_1;
 export const nextChapter = (c: Chapter): Chapter | null => CHAPTERS[CHAPTERS.indexOf(c) + 1] ?? null;
@@ -115,5 +120,6 @@ export function unlocked(s: MissionState): Unlocks {
   const open = CHAPTERS.slice(0, idx + (s.intro ? 0 : 1));
   const dishes = [...new Set(open.flatMap((c) => c.unlocks.dishes))];
   const customers = [...new Set(open.flatMap((c) => c.unlocks.customers))];
-  return { dishes, customers, staff: open.some((c) => c.unlocks.staff) };
+  const season = open.some((c) => c.unlocks.season === 'monsoon') ? ('monsoon' as const) : undefined;
+  return { dishes, customers, staff: open.some((c) => c.unlocks.staff), ...(season ? { season } : {}) };
 }

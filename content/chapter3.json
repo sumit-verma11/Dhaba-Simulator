@@ -1,0 +1,134 @@
+{
+  "id": "chapter3",
+  "title": "Chapter 3 · The storm",
+  "intro": [
+    "Beta, the monsoon has reached Punjab. The radio says it will be a heavy one this year.",
+    "Rain is good for a dhaba. Truckers pull in to wait out the downpours, and nothing sells like hot chai when it is pouring. But families and students stay home.",
+    "Listen to the weather on your phone every morning. And look up at that roof. Your Dadaji put those tin sheets up in 1984 and nobody has touched them since.",
+    "If the power goes, it goes for hours here. When it comes to it, buy a generator. A dark dhaba is a closed dhaba."
+  ],
+  "unlocks": {
+    "dishes": [],
+    "customers": [],
+    "season": "monsoon",
+    "staff": false
+  },
+  "missions": [
+    {
+      "id": "rain_service",
+      "title": "Serve 3 customers in the rain",
+      "goal": { "signal": "served_in_rain", "count": 3 },
+      "reward": 150,
+      "done": [
+        "See? Rain on the tin roof, a hot glass of chai, and a trucker is the happiest man on NH-44.",
+        "But the radio says a big storm is coming. Tie everything down."
+      ]
+    },
+    {
+      "id": "storm",
+      "title": "Get through the storm",
+      "goal": { "signal": "roof_collapsed", "count": 1 },
+      "reward": 0,
+      "scene": "storm",
+      "done": [
+        "Hai Rabba! Are you hurt? No? Then the roof is only tin.",
+        "The roadside charpais are open to the sky now. Nobody will sit in the rain. Order tin sheets and bamboo poles on the phone, and we put it back ourselves."
+      ]
+    },
+    {
+      "id": "order_roofing",
+      "title": "Order 9 tin sheets and 6 bamboo poles (P)",
+      "goal": { "signal": "roofing_ordered", "count": 1 },
+      "reward": 0,
+      "done": [
+        "Good. When they come, climb up and hammer the sheets onto the poles. Three sheets a section.",
+        "Mind your thumbs."
+      ]
+    },
+    {
+      "id": "fix_roof",
+      "title": "Hammer a roof section back on",
+      "goal": { "signal": "roof_fixed", "count": 1 },
+      "reward": 200,
+      "scene": "neighbours",
+      "effect": "neighbours_rebuild",
+      "done": [
+        "Look who came! Gurnam from the tyre shop, the Sharma boys, even old Kartar with his bad knee.",
+        "That is what a dhaba is, beta. Forty years we fed them. Today they put a roof over us.",
+        "Now, the power. Buy a generator before the next storm."
+      ]
+    },
+    {
+      "id": "buy_generator",
+      "title": "Buy a generator (phone, Upgrades)",
+      "goal": { "signal": "bought_generator", "count": 1 },
+      "reward": 0,
+      "done": [
+        "A good machine. Keep diesel in the cans. When the bijli goes, pull the cord. Twice if she is cold.",
+        "And turn it off when the power comes back. Diesel is not free."
+      ]
+    },
+    {
+      "id": "power_cut_service",
+      "title": "Serve 3 customers on generator power",
+      "goal": { "signal": "served_on_generator", "count": 3 },
+      "reward": 250,
+      "done": [
+        "The whole highway is dark, and our lights are on. You know what that is? That is a signboard nobody can buy.",
+        "Now, the truckers keep asking for anda and chicken. For that we need a fridge."
+      ]
+    },
+    {
+      "id": "buy_fridge",
+      "title": "Buy a fridge (phone, Upgrades)",
+      "goal": { "signal": "bought_fridge", "count": 1 },
+      "reward": 0,
+      "done": [
+        "Now milk and dahi keep overnight, and we can stock eggs and chicken. Order them on the phone.",
+        "Chicken curry in the handi, the way your Dadi made it. Onions first. Brown them properly."
+      ]
+    },
+    {
+      "id": "first_curry",
+      "title": "Cook a handi of chicken curry",
+      "goal": { "signal": "curry_ready", "count": 1 },
+      "reward": 200,
+      "done": [
+        "The smell reached me here on the phone! The truckers will come from Karnal for that.",
+        "Now the anda. Two eggs, pyaaz, mirch, whisk, onto the hot tawa. Flip it once, and only once."
+      ]
+    },
+    {
+      "id": "first_omelette",
+      "title": "Serve an anda omelette",
+      "goal": { "signal": "omelette_served", "count": 1 },
+      "reward": 150,
+      "done": [
+        "Good. Anda and chai at five in the morning: half of Punjab runs on that.",
+        "Now, the monsoon is not finished with us. When the water comes up, do not close. The stranded ones need us most."
+      ]
+    },
+    {
+      "id": "three_floods",
+      "title": "Keep the dhaba open through 3 floods",
+      "goal": { "signal": "floods", "atLeast": 3 },
+      "reward": 1000,
+      "scene": "chain_offer",
+      "done": [
+        "Malhotra from Highway Plaza came? With a cheque? Fifteen lakh?",
+        "Beta, your Dadaji was offered money for this land in 1991 and 2004 too. Both times he tore up the cheque.",
+        "It is your dhaba now. But if you are staying, build it pucca. Brick walls, so the next storm does not take the roof."
+      ]
+    },
+    {
+      "id": "brick_walls",
+      "title": "Build brick walls (phone, Upgrades)",
+      "goal": { "signal": "built_walls", "count": 1 },
+      "reward": 500,
+      "done": [
+        "Pucca walls! Your Dadaji would have bought sweets for the whole village.",
+        "The rains are ending, beta. You stayed open through all of it. Rest a little. The wedding season is coming."
+      ]
+    }
+  ]
+}

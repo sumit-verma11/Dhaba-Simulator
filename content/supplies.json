@@ -55,6 +55,73 @@
       "capacity": 100,
       "start": 100,
       "low": 15
+    },
+    "onion": {
+      "name": "Pyaaz",
+      "unit": "kg",
+      "price": 35,
+      "pack": 5,
+      "capacity": 20,
+      "start": 0,
+      "low": 1,
+      "chapter": 3
+    },
+    "eggs": {
+      "name": "Eggs",
+      "unit": "",
+      "price": 6,
+      "pack": 30,
+      "capacity": 90,
+      "start": 0,
+      "low": 6,
+      "chapter": 3,
+      "spoils": "eggs",
+      "needsFridge": true
+    },
+    "chicken": {
+      "name": "Chicken",
+      "unit": "kg",
+      "price": 240,
+      "pack": 2,
+      "capacity": 10,
+      "start": 0,
+      "low": 0.6,
+      "chapter": 3,
+      "spoils": "meat",
+      "needsFridge": true
+    },
+    "diesel": {
+      "name": "Diesel (cans)",
+      "unit": "L",
+      "price": 95,
+      "pack": 10,
+      "capacity": 40,
+      "start": 0,
+      "low": 2,
+      "chapter": 3,
+      "needsGenerator": true
+    },
+    "sheets": {
+      "name": "Tin roof sheets",
+      "unit": "",
+      "price": 450,
+      "pack": 3,
+      "capacity": 12,
+      "start": 0,
+      "low": 0,
+      "chapter": 3,
+      "building": true
+    },
+    "poles": {
+      "name": "Bamboo poles",
+      "unit": "",
+      "price": 180,
+      "pack": 2,
+      "capacity": 8,
+      "start": 0,
+      "low": 0,
+      "chapter": 3,
+      "building": true
     }
   },
   "use": {
@@ -76,7 +143,11 @@
     }
   },
   "gasPerBurnerSec": 0.03,
-  "spoilOvernight": 0.5,
+  "spoilOvernight": {
+    "dairy": 0.5,
+    "eggs": 0.3,
+    "meat": 1
+  },
   "express": {
     "markup": 1.5,
     "hours": 2

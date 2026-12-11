@@ -1,0 +1,286 @@
+{
+  "days": [
+    {
+      "note": "Pre-monsoon showers this afternoon. Cooler at last",
+      "spells": [
+        {
+          "from": 840,
+          "to": 930,
+          "rain": 0.35,
+          "wind": 0.25
+        },
+        {
+          "from": 1080,
+          "to": 1140,
+          "rain": 0.5,
+          "wind": 0.3
+        }
+      ],
+      "powerCuts": []
+    },
+    {
+      "note": "Storm warning! Strong winds and thunder from the evening",
+      "roofStorm": true,
+      "spells": [
+        {
+          "from": 600,
+          "to": 660,
+          "rain": 0.3,
+          "wind": 0.3
+        },
+        {
+          "from": 1050,
+          "to": 1260,
+          "rain": 1.0,
+          "wind": 1.0,
+          "thunder": true
+        }
+      ],
+      "powerCuts": [
+        [
+          1080,
+          1320
+        ]
+      ]
+    },
+    {
+      "note": "Showers on and off. Good day to fix a roof, if it stays dry",
+      "spells": [
+        {
+          "from": 420,
+          "to": 480,
+          "rain": 0.4,
+          "wind": 0.2
+        },
+        {
+          "from": 900,
+          "to": 960,
+          "rain": 0.45,
+          "wind": 0.25
+        }
+      ],
+      "powerCuts": []
+    },
+    {
+      "note": "Very heavy rain. Waterlogging likely on the highway",
+      "spells": [
+        {
+          "from": 480,
+          "to": 900,
+          "rain": 0.95,
+          "wind": 0.55,
+          "thunder": true
+        },
+        {
+          "from": 1140,
+          "to": 1230,
+          "rain": 0.4,
+          "wind": 0.3
+        }
+      ],
+      "powerCuts": [
+        [
+          600,
+          690
+        ]
+      ],
+      "flood": {
+        "from": 600,
+        "peakAt": 840,
+        "to": 1140,
+        "peak": 0.6
+      }
+    },
+    {
+      "note": "Light showers",
+      "spells": [
+        {
+          "from": 660,
+          "to": 720,
+          "rain": 0.3,
+          "wind": 0.2
+        }
+      ],
+      "powerCuts": []
+    },
+    {
+      "note": "Mostly dry. Muggy",
+      "spells": [],
+      "powerCuts": []
+    },
+    {
+      "note": "Thunderstorm in the evening",
+      "spells": [
+        {
+          "from": 1110,
+          "to": 1230,
+          "rain": 0.85,
+          "wind": 0.8,
+          "thunder": true
+        }
+      ],
+      "powerCuts": [
+        [
+          1140,
+          1260
+        ]
+      ]
+    },
+    {
+      "note": "Red alert: extremely heavy rain. The highway may close",
+      "spells": [
+        {
+          "from": 540,
+          "to": 1020,
+          "rain": 1.0,
+          "wind": 0.7,
+          "thunder": true
+        }
+      ],
+      "powerCuts": [
+        [
+          720,
+          840
+        ]
+      ],
+      "flood": {
+        "from": 660,
+        "peakAt": 900,
+        "to": 1260,
+        "peak": 0.88
+      }
+    },
+    {
+      "note": "Showers clearing by evening",
+      "spells": [
+        {
+          "from": 420,
+          "to": 600,
+          "rain": 0.5,
+          "wind": 0.3
+        },
+        {
+          "from": 840,
+          "to": 900,
+          "rain": 0.3,
+          "wind": 0.2
+        }
+      ],
+      "powerCuts": []
+    },
+    {
+      "note": "Light rain at night",
+      "spells": [
+        {
+          "from": 1200,
+          "to": 1320,
+          "rain": 0.35,
+          "wind": 0.2
+        }
+      ],
+      "powerCuts": []
+    },
+    {
+      "note": "Cloudburst warning tonight. Floods and long power cuts expected",
+      "spells": [
+        {
+          "from": 900,
+          "to": 960,
+          "rain": 0.5,
+          "wind": 0.4
+        },
+        {
+          "from": 1080,
+          "to": 1500,
+          "rain": 1.0,
+          "wind": 0.95,
+          "thunder": true
+        }
+      ],
+      "powerCuts": [
+        [
+          1110,
+          1500
+        ]
+      ],
+      "flood": {
+        "from": 1110,
+        "peakAt": 1290,
+        "to": 1560,
+        "peak": 0.95
+      }
+    },
+    {
+      "note": "Drizzle. The water is going down",
+      "spells": [
+        {
+          "from": 480,
+          "to": 600,
+          "rain": 0.25,
+          "wind": 0.15
+        }
+      ],
+      "powerCuts": []
+    },
+    {
+      "note": "Sunny spells between showers",
+      "spells": [
+        {
+          "from": 960,
+          "to": 1020,
+          "rain": 0.4,
+          "wind": 0.25
+        }
+      ],
+      "powerCuts": []
+    },
+    {
+      "note": "Evening thundershower",
+      "spells": [
+        {
+          "from": 1140,
+          "to": 1200,
+          "rain": 0.75,
+          "wind": 0.6,
+          "thunder": true
+        }
+      ],
+      "powerCuts": [
+        [
+          1150,
+          1210
+        ]
+      ]
+    },
+    {
+      "note": "The monsoon is easing off",
+      "spells": [
+        {
+          "from": 720,
+          "to": 780,
+          "rain": 0.3,
+          "wind": 0.2
+        }
+      ],
+      "powerCuts": []
+    }
+  ],
+  "generator": {
+    "spellsPerDay": [
+      0,
+      3
+    ],
+    "cutChance": 0.6,
+    "floodChance": 0.35
+  },
+  "bayFloodAt": [
+    0.55,
+    0.45,
+    0.62,
+    0.62,
+    0.45,
+    0.55,
+    0.32,
+    0.32
+  ]
+}

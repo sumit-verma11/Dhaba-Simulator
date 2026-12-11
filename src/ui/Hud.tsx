@@ -50,7 +50,7 @@ function ClapBar() {
   if (!clap) return null;
   return (
     <div className="clap">
-      <div className="clap-title">{{ roti: 'Clap the roti flat', paratha: 'Roll the paratha out', lassi: 'Churn the lassi' }[clap.kind ?? 'roti']}</div>
+      <div className="clap-title">{{ roti: 'Clap the roti flat', paratha: 'Roll the paratha out', lassi: 'Churn the lassi', hammer: 'Hammer the sheet down' }[clap.kind ?? 'roti']}</div>
       <div className="clap-bar">
         <div className="clap-zone" />
         <div className="clap-marker" ref={marker} />

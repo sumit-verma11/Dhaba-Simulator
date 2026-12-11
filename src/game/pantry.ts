@@ -5,18 +5,35 @@
 // Everything is data in content/supplies.json.
 import suppliesData from '../../content/supplies.json';
 
-export type Item = 'milk' | 'atta' | 'dal' | 'aloo' | 'curd' | 'gas';
+export type Item = 'milk' | 'atta' | 'dal' | 'aloo' | 'curd' | 'gas' | 'onion' | 'eggs' | 'chicken' | 'diesel' | 'sheets' | 'poles';
 export type Stock = Record<Item, number>;
-export type ItemInfo = { name: string; unit: string; price: number; pack: number; capacity: number; start: number; perishable?: boolean; low: number };
+export type Spoils = 'dairy' | 'eggs' | 'meat';
+export type ItemInfo = {
+  name: string;
+  unit: string;
+  price: number;
+  pack: number;
+  capacity: number;
+  start: number;
+  perishable?: boolean; // dairy: goes sour overnight
+  spoils?: Spoils; // other kinds of going off overnight
+  low: number;
+  chapter?: number; // sold from this chapter on (monsoon supplies)
+  needsFridge?: boolean; // can only be stocked once the fridge is bought
+  needsGenerator?: boolean;
+  building?: boolean; // building material, not food
+};
 export type Delivery = { item: Item; qty: number; day: number; minute: number; express: boolean };
 export type Pantry = { stock: Stock; pending: Delivery[]; rajuLitres: number; rajuDay: number };
 export type Use = 'chai' | 'dough' | 'dalBatch' | 'paratha' | 'lassiBatch';
 
-export const ITEMS = suppliesData.items as Record<Item, ItemInfo>;
+export const ITEMS = suppliesData.items as unknown as Record<Item, ItemInfo>;
 export const ITEM_LIST = Object.keys(ITEMS) as Item[];
-export const USES = suppliesData.use as Record<Use, Partial<Stock>>;
+export const USES = suppliesData.use as unknown as Record<Use, Partial<Stock>>;
+/** Supplies on sale in this chapter. */
+export const itemsFor = (chapter: number) => ITEM_LIST.filter((i) => (ITEMS[i].chapter ?? 1) <= chapter);
 export const GAS_PER_BURNER_SEC = suppliesData.gasPerBurnerSec;
-export const SPOIL = suppliesData.spoilOvernight;
+export const SPOIL = suppliesData.spoilOvernight as Record<Spoils, number>;
 export const EXPRESS = suppliesData.express;
 export const DELIVERY_MIN = suppliesData.delivery.hour * 60;
 export const RAJU = suppliesData.raju;
@@ -105,13 +122,17 @@ export function stepPantry(p: Pantry, day: number, minutes: number, cash: number
   return { pantry, events, spent };
 }
 
-/** Overnight: milk and dahi go sour. Returns what was lost, in rupees. */
-export function overnight(p: Pantry): { pantry: Pantry; lostValue: number } {
+export const spoilsAs = (item: Item): Spoils | null => (ITEMS[item].perishable ? 'dairy' : ITEMS[item].spoils ?? null);
+
+/** Overnight: milk and dahi go sour, eggs go off, chicken goes bad, by the fractions given (the fridge
+ * changes them). Returns what was lost, in rupees. */
+export function overnight(p: Pantry, fractions: Partial<Record<Spoils, number>> = {}): { pantry: Pantry; lostValue: number } {
   const stock = { ...p.stock };
   let lostValue = 0;
   for (const item of ITEM_LIST) {
-    if (!ITEMS[item].perishable) continue;
-    const lost = round(stock[item] * SPOIL);
+    const kind = spoilsAs(item);
+    if (!kind) continue;
+    const lost = round(stock[item] * (fractions[kind] ?? SPOIL[kind]));
     stock[item] = round(stock[item] - lost);
     lostValue += Math.round(lost * ITEMS[item].price);
   }

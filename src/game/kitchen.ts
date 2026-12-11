@@ -41,6 +41,10 @@ import { MALAI_BONUS, addCurd, addSugar, churn, churnLabel, emptyMatka, matkaSta
 import { burnGas, canUse, consume, isLow, ITEMS, newPantry, outOfMessage, stepPantry, type Item, type Pantry, type Use } from './pantry';
 import { addReview, newReputation, reviewText, starsFor, stepHygiene, type Reputation } from './reputation';
 import { carry, newChotu, stepChotu, CHOTU, type Chotu } from './staff';
+import { GAME_MIN_PER_REAL_SEC, sunElevation } from './time';
+import { newWeather, planFor, powerOn, roadClosed, stepWeather, floodedBays, type Season, type Weather } from './weather';
+import { random } from './customers';
+import { ESTATE, hammer, hasPower, newEstate, pullStart, refuel, stepEstate, wetSeats, type Estate } from './estate';
 import ingredientsData from '../../content/ingredients.json';
 import {
   DEFAULT_RULES,
@@ -90,9 +94,12 @@ export type Target =
   | 'makkhan'
   | 'matka'
   | 'malai'
+  | 'generator'
+  | Roof
   | Seat;
+export type Roof = `roof${number}`;
 
-export type Rhythm = 'roti' | 'paratha' | 'lassi';
+export type Rhythm = 'roti' | 'paratha' | 'lassi' | 'hammer';
 
 export type KitchenState = {
   held: Held | null;
@@ -104,13 +111,15 @@ export type KitchenState = {
   diner: Diner;
   cash: number;
   day: number;
-  clap: { scores: number[]; kind?: Rhythm } | null; // active rhythm minigame (clap, roll or churn)
+  clap: { scores: number[]; kind?: Rhythm; section?: number } | null; // active rhythm minigame (clap, roll, churn, hammer)
   dishes: { thalis: number; glasses: number; sink: Dishes }; // clean stock, and dirty ones waiting at the sink
   pantry: Pantry;
   rep: Reputation;
   chotu: Chotu;
   rules: ArrivalRules; // menu and customer kinds unlocked by the story, plus settings
   lowWarned: Item[]; // stock warnings already given today
+  weather: Weather;
+  estate: Estate;
 };
 
 export type InteractContext = { clapPhase: number };
@@ -129,7 +138,7 @@ export const PERFECT_PARATHA = 85;
 export const INGREDIENT_TARGETS: Ingredient[] = ['water', 'leaves', 'ginger', 'sugar', 'milk'];
 
 /** What carries over from one day to the next. */
-export type Carry = { pantry: Pantry; rep: Reputation; chotu: Chotu; rules: ArrivalRules };
+export type Carry = { pantry: Pantry; rep: Reputation; chotu: Chotu; rules: ArrivalRules; estate: Estate; season: Season };
 
 export const initialKitchen = (cash: number, startMin = 360, seed = 1, carryOver?: Partial<Carry>, day = 1): KitchenState => ({
   held: null,
@@ -148,6 +157,11 @@ export const initialKitchen = (cash: number, startMin = 360, seed = 1, carryOver
   chotu: carryOver?.chotu ? newChotu(carryOver.chotu.hired) : newChotu(),
   rules: carryOver?.rules ?? DEFAULT_RULES,
   lowWarned: [],
+  estate: carryOver?.estate ?? newEstate(),
+  weather:
+    carryOver?.season === 'monsoon'
+      ? newWeather('monsoon', planFor(carryOver.estate?.monsoonDay ?? 0, seed + day * 13), seed + day)
+      : newWeather('summer'),
 });
 
 /** Quality of a glass of chai after it has been sitting for `age` seconds. */
@@ -189,7 +203,7 @@ const LASSI_TARGETS: Target[] = ['matka', 'malai'];
 const LOCKED_MSG = { paratha: 'Bauji will teach you parathas soon', lassi: 'Bauji will teach you lassi soon' };
 
 function strokeWord(kind: Rhythm, score: number): string {
-  const verb = kind === 'paratha' ? 'roll' : kind === 'lassi' ? 'churn' : 'clap';
+  const verb = kind === 'paratha' ? 'roll' : kind === 'lassi' ? 'churn' : kind === 'hammer' ? 'hit' : 'clap';
   if (score >= 0.8) return `Perfect ${verb}!`;
   if (score >= 0.4) return `Good ${verb}`;
   return 'Missed';
@@ -213,8 +227,57 @@ function rhythmStroke(s: KitchenState, phase: number): InteractResult {
   if (kind === 'lassi') {
     return { state: { ...s, clap: null, matka: churn(s.matka, avg) }, message: `Churned · ${churnLabel(avg)}`, signals: ['churned'] };
   }
+  if (kind === 'hammer') return nailSheet(s, clap.section ?? 1, avg);
   const r = slapRoti(s.tandoor, avg);
   return { state: spend({ ...s, clap: null, held: null, tandoor: r.tandoor }, COSTS.dough), message: r.message };
+}
+
+/** A round of three hammer strokes nails one tin sheet down (a bent nail if the strokes were poor). */
+function nailSheet(s: KitchenState, section: number, avg: number): InteractResult {
+  if (avg < 0.4) return { state: { ...s, clap: null }, message: 'Bent the nail! Try that sheet again', signals: ['nail_bent'] };
+  const stock = { ...s.pantry.stock, sheets: Math.max(0, s.pantry.stock.sheets - 1) };
+  const r = hammer(s.estate, section);
+  const state = { ...s, clap: null, estate: r.estate, pantry: { ...s.pantry, stock } };
+  if (r.fixed) return { state, message: 'That section is done! Dry charpai underneath', signals: ['nailed', 'roof_fixed'] };
+  const left = ESTATE.roof.hitsPerSection - r.estate.repairs[section];
+  return { state, message: `Sheet nailed down. ${left} more for this section`, signals: ['nailed'] };
+}
+
+/** Climbing up to a broken roof section: poles go up first, then one sheet per hammer round. */
+function roofWork(s: KitchenState, section: number): InteractResult {
+  if (s.estate.roof[section] !== 'broken') return { state: s, message: 'This part of the roof is fine' };
+  if (s.held) return { state: s, message: 'Put that down before climbing the ladder' };
+  let pantry = s.pantry;
+  let message = 'Hammer the sheet down! Press when the marker is in the middle';
+  if (s.estate.repairs[section] === 0) {
+    if (pantry.stock.poles < ESTATE.roof.polesPerSection) return { state: s, message: `Need ${ESTATE.roof.polesPerSection} bamboo poles for this section. Order them on the phone (P)` };
+    if (pantry.stock.sheets < 1) return { state: s, message: 'Need tin sheets. Order them on the phone (P)' };
+    pantry = { ...pantry, stock: { ...pantry.stock, poles: pantry.stock.poles - ESTATE.roof.polesPerSection } };
+    message = 'Poles tied in. Now hammer the first sheet! Press when the marker is in the middle';
+  } else if (pantry.stock.sheets < 1) return { state: s, message: 'No tin sheets left. Order more on the phone (P)' };
+  return { state: { ...s, pantry, clap: { scores: [], kind: 'hammer', section } }, message, signals: ['ladder'] };
+}
+
+/** At the generator: refuel from the cans when it is dry, otherwise pull the cord (or switch it off). */
+function generatorWork(s: KitchenState): InteractResult {
+  const g = s.estate.generator;
+  if (!g.owned) return { state: s, message: 'No generator yet. Buy one on the phone (P, Upgrades)' };
+  if (s.held) return { state: s, message: 'Both hands for the pull cord. Put that down' };
+  if (!g.running && g.diesel < 1 && s.pantry.stock.diesel > 0) {
+    const room = ESTATE.generator.tank - g.diesel;
+    const litres = Math.min(room, s.pantry.stock.diesel);
+    return {
+      state: { ...s, estate: refuel(s.estate, litres), pantry: { ...s.pantry, stock: { ...s.pantry.stock, diesel: Math.round((s.pantry.stock.diesel - litres) * 10) / 10 } } },
+      message: `Poured ${Math.round(litres)} L of diesel into the tank`,
+      signals: ['refuelled'],
+    };
+  }
+  const r = pullStart(s.estate, s.diner.seed + Math.round(s.estate.generator.diesel * 100) + s.day);
+  const state = { ...s, estate: r.estate, diner: { ...s.diner, seed: random(s.diner.seed)[1] } };
+  if (r.started) return { state, message: 'Brrrm! The generator is running', signals: ['generator_on'] };
+  if (r.reason === 'stopped') return { state, message: 'Generator off. Saving diesel', signals: ['generator_off'] };
+  if (r.reason === 'no_diesel') return { state: s, message: 'The tank is dry and no cans left. Order diesel on the phone (P)' };
+  return { state, message: 'It coughed. Pull again!', signals: ['generator_cough'] };
 }
 
 export function interact(s: KitchenState, target: Target, ctx: InteractContext = { clapPhase: 0.5 }): InteractResult {
@@ -224,6 +287,8 @@ export function interact(s: KitchenState, target: Target, ctx: InteractContext =
   const held = s.held;
   const seat = seatIndex(target);
   if (seat !== null) return serveSeat(s, seat);
+  if (target === 'generator') return generatorWork(s);
+  if (target.startsWith('roof')) return roofWork(s, Number(target.slice(4)));
   if (PARATHA_TARGETS.includes(target) && !onMenu(s, 'paratha')) return { state: s, message: LOCKED_MSG.paratha };
   if (LASSI_TARGETS.includes(target) && !onMenu(s, 'lassi')) return { state: s, message: LOCKED_MSG.lassi };
 
@@ -581,9 +646,24 @@ export function stepKitchen(s: KitchenState, dt: number, minutes: number): { sta
     }
   }
 
+  // weather and the estate: rain, wind, lightning, power cuts, floods; the roof, generator and fridge
+  const prevMin = minutes - dt * GAME_MIN_PER_REAL_SEC;
+  const wx = stepWeather(s.weather, dt, minutes, prevMin);
+  const weather = wx.weather;
+  const grid = powerOn(weather, minutes);
+  for (const e of wx.events) {
+    const msg = WEATHER_MESSAGES[e];
+    events.push(msg ? { message: msg, signal: e } : { signal: e });
+  }
+  const power = hasPower(s.estate, grid);
+  const dark = sunElevation(minutes) < -0.05 && !power;
+
   // customers
-  const rules = { ...s.rules, rating: s.rep.rating };
-  const diner = stepDiner(s.diner, dt, minutes, SEAT_COUNT, rules);
+  const rules = { ...s.rules, rating: s.rep.rating, rain: weather.rain, closed: roadClosed(weather), dark };
+  const wet = wetSeats(s.estate, weather);
+  const flooded = floodedBays(weather.flood);
+  const dinerIn = { ...s.diner, wetSeats: wet, floodedBays: flooded };
+  const diner = stepDiner(dinerIn, dt, minutes, SEAT_COUNT, rules);
   let rep = s.rep;
   for (const e of diner.events as DinerEvent[]) {
     if (e.type === 'arrived') events.push({ signal: 'arrived' });
@@ -594,6 +674,7 @@ export function stepKitchen(s: KitchenState, dt: number, minutes: number): { sta
     if (e.type === 'departed') events.push({ signal: 'departed' });
     if (e.type === 'pulled_out' && e.waited > 2) events.push({ signal: 'horn_wait' }); // a toot of thanks after a long wait
     if (e.type === 'queued') events.push({ message: 'No free charpai! They are standing and waiting. Clear one fast', signal: 'queued' });
+    if (e.type === 'soaked') events.push({ message: 'Rain is pouring through the broken roof onto a charpai! Serve them fast', signal: 'soaked' });
     if (e.type === 'seated_from_queue') events.push({ message: 'A charpai is free. The waiting party sits down', signal: 'seated' });
     if (e.type === 'angry' || e.type === 'paid') {
       const c = e.customer;
@@ -609,6 +690,9 @@ export function stepKitchen(s: KitchenState, dt: number, minutes: number): { sta
       cash += e.amount + e.tip;
       events.push({ message: `Paid ₹${e.amount}${e.tip ? ` + ₹${e.tip} tip` : ''}`, signal: 'paid', amount: e.amount + e.tip });
       if (e.customer.kind === 'family') events.push({ signal: 'family_served' });
+      if (weather.rain > 0.3) events.push({ signal: 'served_in_rain' });
+      if (e.customer.walkIn) events.push({ signal: 'stranded_served' });
+      if (!grid && power) events.push({ signal: 'served_on_generator' });
       if (e.customer.kind === 'student') events.push({ signal: 'student_served' });
     }
   }
@@ -638,9 +722,21 @@ export function stepKitchen(s: KitchenState, dt: number, minutes: number): { sta
     }
   }
 
-  // hygiene: dirty charpais and an overflowing tub
+  // the estate: the storm, the generator's diesel, the fridge, and floods scored as they pass
+  const servedNow = diner.events.filter((e) => e.type === 'paid').length;
+  const est = stepEstate(s.estate, weather, minutes - prevMin, grid, servedNow);
+  const estate = est.estate;
+  for (const e of est.events) {
+    const msg = ESTATE_MESSAGES[e];
+    events.push(e === 'flood_survived' ? { message: msg, signal: e, amount: estate.floods } : { message: msg, signal: e });
+  }
+  if (s.estate.floods !== estate.floods) events.push({ signal: 'floods', amount: estate.floods });
+
+  // hygiene: dirty charpais and an overflowing tub (brick walls keep the dust and mud out)
   const piles = dirtySeats(dinerState).map((seat) => dinerState.dirtySec?.[seat] ?? 0);
-  rep = { ...rep, hygiene: stepHygiene(rep.hygiene, piles, dishes.sink.thalis + dishes.sink.glasses, dt) };
+  const h0 = rep.hygiene;
+  const h1 = stepHygiene(rep.hygiene, piles, dishes.sink.thalis + dishes.sink.glasses, dt);
+  rep = { ...rep, hygiene: h1 < h0 && estate.walls === 'brick' ? h0 - (h0 - h1) * ESTATE.walls.hygieneDecay : h1 };
 
   if (spent > 0) {
     cash -= spent;
@@ -661,9 +757,27 @@ export function stepKitchen(s: KitchenState, dt: number, minutes: number): { sta
     chotu,
     dishes,
     lowWarned,
+    weather,
+    estate,
   };
   return { state, events };
 }
+
+const WEATHER_MESSAGES: Partial<Record<string, string>> = {
+  rain_start: 'It has started to rain',
+  downpour: 'A downpour! Bikes and families will stay away; truckers will shelter here',
+  power_cut: 'Bijli gayi! Power cut',
+  power_back: 'The power is back',
+  flood_rising: 'Water is rising in the parking lot',
+  road_closed: 'The highway is flooded and closed. Stranded drivers are walking in',
+  road_open: 'The water is going down. The highway is open again',
+};
+const ESTATE_MESSAGES: Record<string, string> = {
+  roof_collapsed: 'CRASH! The wind has torn the roof off the seating',
+  diesel_out: 'The generator spluttered out. No diesel left',
+  flood_survived: 'The flood has passed, and the dhaba stayed open through it',
+  flood_lost: 'The flood has passed, but nobody was fed through it',
+};
 
 /** The hint shown under the crosshair when looking at a target. */
 export function promptFor(s: KitchenState, target: Target): string {

@@ -2,6 +2,7 @@
 // Pure functions. Customer types, orders, prices and arrival rates come from content/*.json.
 import customersData from '../../content/customers.json';
 import dishesData from '../../content/dishes.json';
+import { rainArrivalFactor } from './weather';
 
 export type Dish = 'chai' | 'roti' | 'dal' | 'paratha' | 'lassi';
 export type Order = Record<Dish, number>;
@@ -17,7 +18,9 @@ export type Customer = {
   name?: string; // story characters, e.g. Ballu Paaji, Tasty Tanu
   seat: number; // -1 while waiting for a charpai to free up
   queueSlot?: number; // where they stand while waiting (0 = front)
-  walkFrom?: 'door' | 'queue'; // where the current walk starts (for the scene)
+  walkFrom?: 'door' | 'queue' | 'road'; // where the current walk starts (for the scene)
+  walkIn?: boolean; // came on foot from a jammed highway (no vehicle)
+  soaked?: boolean; // rain came through a broken roof onto their charpai
   bay: number; // parking bay of their vehicle
   order: Order;
   served: Order;
@@ -57,7 +60,15 @@ export type Truck = {
 };
 
 /** What the rest of the game decides about arrivals: which dishes are on the menu, how loved we are. */
-export type ArrivalRules = { menu: Dish[]; kinds: CustomerKind[]; rating: number; freeDal: boolean };
+export type ArrivalRules = {
+  menu: Dish[];
+  kinds: CustomerKind[];
+  rating: number;
+  freeDal: boolean;
+  rain?: number; // live rain 0..1 (fewer bikes and families, more sheltering truckers)
+  closed?: boolean; // highway flooded: no vehicles; stranded drivers walk in instead
+  dark?: boolean; // night with no power: hardly anyone stops at an unlit dhaba
+};
 export const DEFAULT_RULES: ArrivalRules = { menu: ['chai', 'roti', 'dal'], kinds: ['trucker'], rating: 2, freeDal: false };
 
 export type Diner = {
@@ -70,6 +81,8 @@ export type Diner = {
   dirty: Record<number, Dishes>; // dirty dishes left on each charpai (by seat)
   dirtySec: Record<number, number>; // how long each pile has been sitting there
   pullOutBlocked?: number[]; // bays whose vehicles can't join the highway right now (set from traffic)
+  wetSeats?: number[]; // charpais under a broken roof in the rain (set from the weather)
+  floodedBays?: number[]; // parking bays under water (set from the weather)
 };
 
 export type DinerEvent =
@@ -79,6 +92,7 @@ export type DinerEvent =
   | { type: 'parked'; truck: Truck }
   | { type: 'departed'; truck: Truck }
   | { type: 'pulled_out'; truck: Truck; waited: number }
+  | { type: 'soaked'; customer: Customer }
   | { type: 'paid'; customer: Customer; amount: number; tip: number }
   | { type: 'angry'; customer: Customer };
 
@@ -163,6 +177,8 @@ export function kindWeights(minutes: number, rules: ArrivalRules): [CustomerKind
     if (!t.orders.some((o) => onMenu(o.order, rules.menu))) continue;
     let w = t.weightByHour.filter((b) => hour >= b.from && hour < b.to).reduce((s, b) => s + b.weight, 0);
     if (kind === 'trucker' && rules.freeDal) w *= 1.25; // word spreads on the CB radio
+    if (rules.closed && kind !== 'trucker') w = 0; // only stranded drivers walk in off a closed highway
+    w *= rainArrivalFactor(kind, rules.rain ?? 0);
     if (w > 0) out.push([kind, w]);
   }
   return out;
@@ -218,7 +234,14 @@ export function describeOrder(o: Order): string {
   return parts.join(' · ');
 }
 
-export type SeatOptions = { name?: string; bay?: number; look?: number; kind?: CustomerKind };
+export type SeatOptions = { name?: string; bay?: number; look?: number; kind?: CustomerKind; walkIn?: boolean };
+
+/** Walk-ins from a jammed highway: how much more often they come than vehicles normally do. */
+export const STRANDED_RATE = 1.6;
+/** Arrivals at night when the dhaba has no lights. */
+export const DARK_RATE = 0.4;
+/** How much faster patience drains for someone being dripped on through a broken roof. */
+export const SOAKED_RATE = 3;
 
 /**
  * A new customer reserves a free charpai and a free parking bay, and their vehicle
@@ -229,6 +252,7 @@ export function seatCustomer(d: Diner, order: Order, seatCount: number, opts: Se
   const taken = new Set([
     ...d.customers.filter((c) => c.phase !== 'gone').map((c) => c.seat),
     ...Object.entries(d.dirty ?? {}).filter(([, v]) => v.thalis + v.glasses > 0).map(([k]) => Number(k)),
+    ...(d.wetSeats ?? []),
   ]);
   const free = Array.from({ length: seatCount }, (_, i) => i).find((i) => !taken.has(i));
   const queued = d.customers.filter((c) => c.seat === -1 && c.phase !== 'leaving' && c.phase !== 'gone').length;
@@ -237,9 +261,9 @@ export function seatCustomer(d: Diner, order: Order, seatCount: number, opts: Se
   const seat = free ?? -1;
   const usedSlots = new Set(d.customers.filter((c) => c.seat === -1).map((c) => c.queueSlot));
   const queueSlot = seat === -1 ? [0, 1, 2, 3, 4].find((q) => !usedSlots.has(q)) : undefined;
-  const usedBays = new Set(d.trucks.map((t) => t.bay));
+  const usedBays = new Set([...d.trucks.map((t) => t.bay), ...(d.floodedBays ?? [])]);
   const freeBays = Array.from({ length: BAY_COUNT }, (_, i) => i).filter((i) => !usedBays.has(i));
-  const bay = opts.bay !== undefined && freeBays.includes(opts.bay) ? opts.bay : freeBays[d.nextId % Math.max(1, freeBays.length)];
+  const bay = opts.walkIn ? -1 : opts.bay !== undefined && freeBays.includes(opts.bay) ? opts.bay : freeBays[d.nextId % Math.max(1, freeBays.length)];
   if (bay === undefined) return null;
   const kind = opts.kind ?? 'trucker';
   const type = TYPES[kind];
@@ -252,14 +276,15 @@ export function seatCustomer(d: Diner, order: Order, seatCount: number, opts: Se
     name: opts.name,
     seat,
     ...(queueSlot !== undefined ? { queueSlot } : {}),
-    walkFrom: 'door',
+    walkFrom: opts.walkIn ? 'road' : 'door',
+    ...(opts.walkIn ? { walkIn: true } : {}),
     bay,
     order: full,
     served: emptyOrder(),
     qualities: [],
     patience,
     maxPatience: patience,
-    phase: 'driving',
+    phase: opts.walkIn ? 'arriving' : 'driving',
     phaseSec: 0,
     mood: null,
     paid: 0,
@@ -267,7 +292,7 @@ export function seatCustomer(d: Diner, order: Order, seatCount: number, opts: Se
   };
   const truck: Truck = { id: customer.id, bay, vehicle: VEHICLE_OF[kind], phase: 'arriving', t: 0, look: opts.look ?? customer.id };
   return {
-    diner: { ...d, nextId: d.nextId + 1, customers: [...d.customers, customer], trucks: [...d.trucks, truck] },
+    diner: { ...d, nextId: d.nextId + 1, customers: [...d.customers, customer], trucks: opts.walkIn ? d.trucks : [...d.trucks, truck] },
     customer,
   };
 }
@@ -306,13 +331,14 @@ export function stepDiner(
     const [r3, s3] = random(s2);
     diner = { ...diner, seed: s3 };
     const kind = pickKind(r3, minutes, rules);
-    const seated = kind ? seatCustomer(diner, pickOrder(r1, kind, rules.menu), seatCount, { kind }) : null;
+    const seated = kind ? seatCustomer(diner, pickOrder(r1, kind, rules.menu), seatCount, { kind, walkIn: rules.closed }) : null;
     if (seated) {
       diner = seated.diner;
       events.push({ type: 'arrived', customer: seated.customer });
     }
     // exponential gap between arrivals, in game minutes
-    const gap = (-Math.log(1 - r2 * 0.95) * 60) / arrivalRate(minutes, rules.rating);
+    const rate = arrivalRate(minutes, rules.rating) * (rules.closed ? STRANDED_RATE : 1) * (rules.dark ? DARK_RATE : 1);
+    const gap = (-Math.log(1 - r2 * 0.95) * 60) / rate;
     diner = { ...diner, nextArrivalMin: minutes + Math.max(4, gap) };
   }
 
@@ -368,8 +394,13 @@ export function stepDiner(
           return gone;
         }
         return next;
-      case 'waiting':
-        next.patience = Math.max(0, c.patience - dt);
+      case 'waiting': {
+        const wet = (diner.wetSeats ?? []).includes(c.seat);
+        if (wet && !c.soaked) {
+          next.soaked = true;
+          events.push({ type: 'soaked', customer: next });
+        }
+        next.patience = Math.max(0, c.patience - dt * (wet ? SOAKED_RATE : 1));
         if (next.patience === 0) {
           stats = { ...stats, angry: stats.angry + 1 };
           const gone = { ...next, phase: 'leaving' as const, phaseSec: 0, mood: 'angry' as const };
@@ -377,6 +408,7 @@ export function stepDiner(
           return gone;
         }
         return next;
+      }
       case 'eating':
         if (next.phaseSec >= EAT_SEC) {
           const b = bill(c, rules.freeDal);
@@ -519,6 +551,7 @@ export function freeSeats(d: Diner, seatCount: number): number[] {
   const taken = new Set([
     ...d.customers.filter((c) => c.seat >= 0).map((c) => c.seat),
     ...Object.entries(d.dirty ?? {}).filter(([, v]) => v.thalis + v.glasses > 0).map(([k]) => Number(k)),
+    ...(d.wetSeats ?? []),
   ]);
   return Array.from({ length: seatCount }, (_, i) => i).filter((i) => !taken.has(i));
 }

@@ -6,6 +6,7 @@ import { SCENES, dueSpawns, sceneDuration, type SceneId, type Spawn } from './ci
 import {
   CHAPTER_1,
   CHAPTER_2,
+  CHAPTER_3,
   applySignals,
   chapterOf,
   newDay,
@@ -15,7 +16,9 @@ import {
   type MissionState,
   type SignalHit,
 } from './missions';
-import { overnight, placeOrder, setRaju as setRajuLitres, type Item } from './pantry';
+import { ITEMS, incoming, overnight, placeOrder, setRaju as setRajuLitres, type Item } from './pantry';
+import { ESTATE, buy, dawn, neighboursRebuild, newEstate, overnightSpoil, owns, type Upgrade } from './estate';
+import type { Season } from './weather';
 import type { Review } from './reputation';
 import { CHOTU, newChotu } from './staff';
 import { clapPhase } from './roti';
@@ -73,6 +76,7 @@ export type GameState = {
   skipScene: () => void;
   setPhone: (open: boolean) => void;
   orderSupply: (item: Item, express?: boolean) => void;
+  buyUpgrade: (u: Upgrade) => void;
   setRaju: (litres: number) => void;
   hireChotu: () => void;
   setFreeDal: (on: boolean) => void;
@@ -93,10 +97,36 @@ function initialMinutes(): number {
 // Dev/test helper: ?chapter=2 starts in chapter 2 (parathas, lassi, families).
 function initialMissions(): MissionState {
   const n = Number(params.get('chapter'));
-  return n === 2 ? startMissions(CHAPTER_2) : startMissions();
+  return n === 3 ? startMissions(CHAPTER_3) : n === 2 ? startMissions(CHAPTER_2) : startMissions();
 }
 
 /** Arrival rules from what the story has unlocked plus the player's settings. */
+export const seasonOf = (missions: MissionState): Season => (unlocked(missions).season ?? 'summer');
+
+/** Facts about the dhaba that missions listen for, re-sent whenever a new mission starts (so a mission
+ * whose goal already happened, like a roof that already fell, completes at once). */
+export function stateSignals(k: KitchenState): SignalHit[] {
+  const e = k.estate;
+  const out: SignalHit[] = [];
+  if (e.roof.some((r) => r === 'broken')) out.push({ signal: 'roof_collapsed' });
+  if (roofingCovered(k)) out.push({ signal: 'roofing_ordered' });
+  if (e.roof.includes('new')) out.push({ signal: 'roof_fixed' });
+  if (e.generator.owned) out.push({ signal: 'bought_generator' });
+  if (e.fridge) out.push({ signal: 'bought_fridge' });
+  if (e.walls === 'brick') out.push({ signal: 'built_walls' });
+  if (e.floods > 0) out.push({ signal: 'floods', amount: e.floods });
+  return out;
+}
+
+/** Enough tin sheets and bamboo poles in stock or on the way to fix every broken roof section. */
+export function roofingCovered(k: KitchenState): boolean {
+  const broken = k.estate.roof.filter((r) => r === 'broken').length;
+  if (broken === 0) return k.estate.roof.includes('new');
+  const sheets = k.pantry.stock.sheets + incoming(k.pantry, 'sheets');
+  const poles = k.pantry.stock.poles + incoming(k.pantry, 'poles');
+  return sheets >= broken * ESTATE.roof.sheetsPerSection && poles >= broken * ESTATE.roof.polesPerSection;
+}
+
 export function rulesFor(missions: MissionState, settings: Settings, rating = 2): ArrivalRules {
   const u = unlocked(missions);
   return { menu: u.dishes, kinds: u.customers, rating, freeDal: settings.freeDal };
@@ -122,6 +152,7 @@ export const useGame = create<GameState>((set, get) => {
         minute: s.minutes,
         stats: k.diner.stats,
         ratingAtDawn: s.ratingAtDawn,
+        estate: k.estate,
       }),
     );
   };
@@ -141,6 +172,7 @@ export const useGame = create<GameState>((set, get) => {
     const lines = r.completed.flatMap((m) => (m.good ? m.done : m.doneBad ?? m.done));
     const call: PhoneCall = { from: 'Bauji', lines, index: 0 };
     const missions = rollChapter(get().missions);
+    if (r.completed.some((m) => m.good && m.effect === 'neighbours_rebuild')) k = { ...k, estate: neighboursRebuild(k.estate) };
     set({ kitchen: { ...k, cash: k.cash + reward }, missions, cue: { id: ++cueId, signals: [], ui: ['mission', 'ring'] } });
     const last = r.completed[r.completed.length - 1];
     const scene = (last.good ? last.scene : last.badScene) as SceneId | undefined;
@@ -148,6 +180,8 @@ export const useGame = create<GameState>((set, get) => {
     else set({ call });
     get().say(`Mission complete: ${last.title}${reward ? ` · +₹${reward}` : ''}`);
     save();
+    // the next mission may already be done (the roof fell before it started, the generator is already bought)
+    if (!get().missions.intro) progress(stateSignals(get().kitchen));
   };
 
   const spawn = (sp: Spawn) => get().spawnCustomer(sp.order, { bay: sp.bay, name: sp.name, look: sp.look, kind: sp.kind });
@@ -181,7 +215,12 @@ export const useGame = create<GameState>((set, get) => {
   };
 
   const startMissionsNow = initialMissions();
-  const firstKitchen = initialKitchen(STARTING_CASH, initialMinutes(), 1, { rules: rulesFor(startMissionsNow, DEFAULT_SETTINGS) });
+  const firstSeason = seasonOf(startMissionsNow);
+  const firstKitchen = initialKitchen(STARTING_CASH, initialMinutes(), 1, {
+    rules: rulesFor(startMissionsNow, DEFAULT_SETTINGS),
+    season: firstSeason,
+    estate: dawn(newEstate(), firstSeason === 'monsoon'),
+  });
 
   return {
     day: 1,
@@ -227,7 +266,8 @@ export const useGame = create<GameState>((set, get) => {
         let k = s.kitchen;
         const wage = k.chotu.hired ? CHOTU.wage : 0;
         if (wage) k = { ...k, cash: k.cash - wage };
-        const night = overnight(k.pantry);
+        const spoil = overnightSpoil(k.estate);
+        const night = overnight(k.pantry, { dairy: spoil.dairy, meat: spoil.chicken, eggs: k.estate.fridge ? 0 : undefined });
         const stats = { ...k.diner.stats, wages: k.diner.stats.wages + wage, spoiled: night.lostValue };
         k = { ...k, pantry: night.pantry, diner: { ...k.diner, stats } };
         const reviews = k.rep.reviews.filter((r) => r.day === s.day);
@@ -302,6 +342,8 @@ export const useGame = create<GameState>((set, get) => {
         rep: saved.rep,
         chotu: newChotu(saved.chotu),
         rules: rulesFor(missions, saved.settings, saved.rep.rating),
+        season: seasonOf(missions),
+        estate: midDay ? saved.estate : dawn(saved.estate, seasonOf(missions) === 'monsoon'),
       }, saved.day);
       // resuming mid-day: the takings so far are kept; customers who were here have gone, dishes are washed
       const resumed = midDay && saved.stats ? { ...kitchen, diner: { ...kitchen.diner, stats: saved.stats, nextArrivalMin: minutes + 5 } } : kitchen;
@@ -328,6 +370,8 @@ export const useGame = create<GameState>((set, get) => {
         rep: s.kitchen.rep,
         chotu: s.kitchen.chotu,
         rules: rulesFor(missions, s.settings, s.kitchen.rep.rating),
+        season: seasonOf(missions),
+        estate: dawn(s.kitchen.estate, seasonOf(missions) === 'monsoon'),
       }, day);
       set({
         day,
@@ -367,6 +411,16 @@ export const useGame = create<GameState>((set, get) => {
     orderSupply: (item, express = false) => {
       const s = get();
       const k = s.kitchen;
+      if (ITEMS[item].needsFridge && !k.estate.fridge) {
+        get().say(`${ITEMS[item].name} needs a fridge. Buy one first (Upgrades)`);
+        set({ cue: { id: ++cueId, signals: ['fail'], ui: [] } });
+        return;
+      }
+      if (ITEMS[item].needsGenerator && !k.estate.generator.owned) {
+        get().say('Buy a generator before ordering diesel (Upgrades)');
+        set({ cue: { id: ++cueId, signals: ['fail'], ui: [] } });
+        return;
+      }
       const r = placeOrder(k.pantry, item, express, k.cash, s.day, s.minutes);
       get().say(r.message);
       if (!r.ok) {
@@ -375,6 +429,23 @@ export const useGame = create<GameState>((set, get) => {
       }
       set({ kitchen: spend({ ...k, pantry: r.pantry }, r.cost), cue: { id: ++cueId, signals: ['ordered'], ui: [] } });
       progress([{ signal: 'ordered' }]);
+      if ((item === 'sheets' || item === 'poles') && roofingCovered(get().kitchen)) progress([{ signal: 'roofing_ordered' }]);
+    },
+    buyUpgrade: (u) => {
+      const s = get();
+      const k = s.kitchen;
+      const info = ESTATE.upgrades[u];
+      if (seasonOf(s.missions) !== 'monsoon') return get().say('Not yet. Bauji says save your money');
+      if (owns(k.estate, u)) return get().say(`You already have the ${info.name.toLowerCase()}`);
+      if (k.cash < info.price) {
+        set({ cue: { id: ++cueId, signals: ['fail'], ui: [] } });
+        return get().say(`Not enough cash. ${info.name} costs ₹${info.price.toLocaleString('en-IN')}`);
+      }
+      const signal = u === 'generator' ? 'bought_generator' : u === 'fridge' ? 'bought_fridge' : 'built_walls';
+      set({ kitchen: spend({ ...k, estate: buy(k.estate, u) }, info.price), cue: { id: ++cueId, signals: [signal], ui: [] } });
+      get().say(u === 'walls' ? 'The masons have built the brick walls!' : `${info.name} delivered and installed`);
+      progress([{ signal }]);
+      save();
     },
     setRaju: (litres) => {
       const k = get().kitchen;

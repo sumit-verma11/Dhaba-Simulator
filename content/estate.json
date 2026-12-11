@@ -1,0 +1,41 @@
+{
+  "upgrades": {
+    "generator": {
+      "price": 6000,
+      "name": "Diesel generator (5 kVA)",
+      "blurb": "Lights, fans and the fridge keep running in a power cut. Burns diesel. Comes with 5 litres."
+    },
+    "fridge": {
+      "price": 8000,
+      "name": "Commercial fridge",
+      "blurb": "Milk and dahi keep overnight. Needed to stock eggs and chicken. Needs power."
+    },
+    "walls": {
+      "price": 12000,
+      "name": "Brick walls",
+      "blurb": "Pucca walls round the seating. Storms can't tear the roof off, and the place stays cleaner."
+    }
+  },
+  "generator": {
+    "litresPerHour": 1.2,
+    "tank": 20,
+    "startDiesel": 5
+  },
+  "roof": {
+    "collapseWind": 0.9,
+    "sheetsPerSection": 3,
+    "polesPerSection": 2,
+    "hitsPerSection": 3
+  },
+  "flood": {
+    "survivedAtLeast": 0.45,
+    "minServed": 3
+  },
+  "fridge": {
+    "dairySpoil": 0.1,
+    "chickenSafeOffMin": 180
+  },
+  "walls": {
+    "hygieneDecay": 0.7
+  }
+}

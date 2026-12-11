@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CHAPTER_1, CHAPTER_2, applySignals, chapterComplete, currentMission, newDay, rollChapter, startMissions, unlocked } from '../src/game/missions';
 import { DEFAULT_RULES, kindWeights, pickKind, pickOrder, seatCustomer, newDiner, stepDiner, fullOrder, bill } from '../src/game/customers';
 import { initialKitchen, interact, stepKitchen, promptFor, type KitchenState, type Target } from '../src/game/kitchen';
-import { makeSave, parseSave } from '../src/game/save';
+import { SAVE_VERSION, makeSave, parseSave } from '../src/game/save';
 import { signalsFor } from '../src/game/signals';
 
 const CH2_RULES = { menu: ['chai', 'roti', 'dal', 'paratha', 'lassi'] as const, kinds: ['trucker', 'family', 'student'] as const, rating: 3, freeDal: false };
@@ -213,7 +213,7 @@ describe('saves', () => {
   it('upgrades a version 1 save', () => {
     const v1 = { version: 1, day: 3, cash: 900, missions: { chapter: 'chapter1', index: 2, progress: 1 }, savedAt: 'x' };
     const back = parseSave(JSON.stringify(v1))!;
-    expect(back.version).toBe(2);
+    expect(back.version).toBe(SAVE_VERSION);
     expect(back.pantry.stock.gas).toBe(100);
     expect(back.rep.rating).toBe(2);
     expect(back.chotu).toBe(false);

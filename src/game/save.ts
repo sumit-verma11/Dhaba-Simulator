@@ -4,9 +4,10 @@ import type { MissionState } from './missions';
 import { newPantry, type Pantry } from './pantry';
 import { newReputation, type Reputation } from './reputation';
 import type { DayStats } from './customers';
+import { newEstate, type Estate } from './estate';
 
 export const SAVE_KEY = 'highway-dhaba-save';
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 export type Settings = { freeDal: boolean };
 export const DEFAULT_SETTINGS: Settings = { freeDal: false };
@@ -23,6 +24,7 @@ export type SaveGame = {
   minute?: number; // time of day to resume at (missing: start of the day)
   stats?: DayStats; // today's takings so far
   ratingAtDawn?: number; // for the day report's rating change
+  estate: Estate; // roof, walls, generator, fridge, monsoon day, floods (version 3)
   savedAt: string; // ISO time
 };
 
@@ -36,6 +38,7 @@ export type SaveParts = {
   minute?: number;
   stats?: DayStats;
   ratingAtDawn?: number;
+  estate?: Estate;
 };
 
 export function makeSave(day: number, cash: number, missions: MissionState, parts: SaveParts = {}, now = new Date()): SaveGame {
@@ -51,6 +54,7 @@ export function makeSave(day: number, cash: number, missions: MissionState, part
     ...(parts.minute !== undefined ? { minute: parts.minute } : {}),
     ...(parts.stats ? { stats: parts.stats } : {}),
     ...(parts.ratingAtDawn !== undefined ? { ratingAtDawn: parts.ratingAtDawn } : {}),
+    estate: parts.estate ?? newEstate(),
     savedAt: now.toISOString(),
   };
 }
@@ -59,7 +63,7 @@ export function parseSave(raw: string | null): SaveGame | null {
   if (!raw) return null;
   try {
     const s = JSON.parse(raw) as Partial<SaveGame>;
-    if (s.version !== 1 && s.version !== SAVE_VERSION) return null;
+    if (s.version !== 1 && s.version !== 2 && s.version !== SAVE_VERSION) return null;
     if (typeof s.day !== 'number' || s.day < 1) return null;
     if (typeof s.cash !== 'number' || !Number.isFinite(s.cash)) return null;
     const m = s.missions;
@@ -67,6 +71,12 @@ export function parseSave(raw: string | null): SaveGame | null {
     // version 1 saves had no pantry, reputation or staff: start those fresh
     const pantry = s.pantry && typeof s.pantry.stock === 'object' ? { ...newPantry(), ...s.pantry, stock: { ...newPantry().stock, ...s.pantry.stock } } : newPantry();
     const rep = s.rep && typeof s.rep.rating === 'number' ? { ...newReputation(), ...s.rep } : newReputation();
+    // version 2 saves had no estate: the dhaba as it was before the monsoon
+    const e = s.estate;
+    const estate =
+      e && Array.isArray(e.roof) && e.roof.length === 4 && e.generator && typeof e.monsoonDay === 'number'
+        ? { ...newEstate(), ...e, generator: { ...newEstate().generator, ...e.generator } }
+        : newEstate();
     return {
       version: SAVE_VERSION,
       day: s.day,
@@ -76,6 +86,7 @@ export function parseSave(raw: string | null): SaveGame | null {
       rep,
       chotu: s.chotu === true,
       settings: { ...DEFAULT_SETTINGS, ...(s.settings ?? {}) },
+      estate,
       ...(typeof s.minute === 'number' && Number.isFinite(s.minute) ? { minute: s.minute } : {}),
       ...(s.stats && typeof s.stats.served === 'number' ? { stats: s.stats } : {}),
       ...(typeof s.ratingAtDawn === 'number' ? { ratingAtDawn: s.ratingAtDawn } : {}),
