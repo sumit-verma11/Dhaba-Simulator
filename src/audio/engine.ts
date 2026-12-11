@@ -35,6 +35,7 @@ class SoundEngine {
     const d = this.noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     this.startAmbience();
+    this.startWeather();
     this.startMusic();
   }
 
@@ -211,6 +212,44 @@ class SoundEngine {
         for (let i = 0; i < 10; i++) this.tone('sfx', { at: i * 0.09, freq: 70 + Math.random() * 10, dur: 0.07, peak: 0.12, type: 'sawtooth' });
         return;
       }
+      case 'thunder': { // a crack overhead, then a long rolling rumble
+        this.noiseHit('ambience', { type: 'highpass', freq: 1800, dur: 0.25, peak: 0.35, attack: 0.003 });
+        for (let i = 0; i < 4; i++) {
+          this.noiseHit('ambience', { at: 0.08 + i * 0.35 + Math.random() * 0.2, type: 'lowpass', freq: 160 + Math.random() * 120, dur: 1.4 + Math.random(), peak: 0.9 - i * 0.15, attack: 0.08 });
+        }
+        break;
+      }
+      case 'crash': // tin sheets tearing off and clattering down
+        for (let i = 0; i < 9; i++) {
+          this.noiseHit('sfx', { at: i * 0.07 + Math.random() * 0.05, type: 'bandpass', freq: 2200 + Math.random() * 2500, q: 6, dur: 0.35, peak: 0.45, attack: 0.002 });
+          this.tone('sfx', { at: i * 0.07, freq: 300 + Math.random() * 500, to: 120, dur: 0.4, type: 'square', peak: 0.06 });
+        }
+        this.noiseHit('sfx', { at: 0.6, type: 'lowpass', freq: 400, dur: 0.6, peak: 0.6, attack: 0.01 });
+        break;
+      case 'hammer': // hammer on a nail through tin: a bright clang with a ring
+        this.noiseHit('sfx', { type: 'bandpass', freq: 3200, q: 4, dur: 0.06, peak: 0.6, attack: 0.001 });
+        this.tone('sfx', { freq: 1850, dur: 0.35, type: 'triangle', peak: 0.12 });
+        this.tone('sfx', { freq: 2710, dur: 0.25, type: 'sine', peak: 0.06 });
+        break;
+      case 'crack': // egg shell on the bowl rim
+        this.noiseHit('sfx', { type: 'highpass', freq: 3000, dur: 0.03, peak: 0.5, attack: 0.001 });
+        this.noiseHit('sfx', { at: 0.05, type: 'bandpass', freq: 900, dur: 0.12, peak: 0.25 });
+        break;
+      case 'whisk': // a fork whipping eggs round a steel bowl
+        for (let i = 0; i < 4; i++) this.noiseHit('sfx', { at: i * 0.07, type: 'bandpass', freq: 2500, q: 2, dur: 0.06, peak: 0.25, attack: 0.01 });
+        break;
+      case 'cough': // the generator turns over and dies
+        for (let i = 0; i < 3; i++) this.tone('sfx', { at: i * 0.18, freq: 70, to: 40, dur: 0.15, type: 'sawtooth', peak: 0.25 - i * 0.06, attack: 0.01 });
+        this.noiseHit('sfx', { at: 0.5, type: 'lowpass', freq: 500, dur: 0.3, peak: 0.25 });
+        break;
+      case 'pullcord': // recoil starter whirr, then the engine catches
+        this.noiseHit('sfx', { type: 'bandpass', freq: 600, q: 1, dur: 0.35, peak: 0.4, attack: 0.02 });
+        this.tone('sfx', { at: 0.3, freq: 40, to: 62, dur: 0.6, type: 'sawtooth', peak: 0.3, attack: 0.05 });
+        break;
+      case 'clunk': // the mains switching off (or back on): a thunk and the fans spinning down
+        this.tone('sfx', { freq: 120, to: 60, dur: 0.18, type: 'square', peak: 0.2 });
+        this.tone('sfx', { at: 0.05, freq: 300, to: 80, dur: 1.4, type: 'sine', peak: 0.05, attack: 0.02 });
+        break;
       case 'whoosh': {
         const { f, t } = this.noiseHit('ambience', { type: 'lowpass', freq: 300, dur: 2.2, peak: 0.5, attack: 1.0 });
         f.frequency.linearRampToValueAtTime(1200, t + 1.0);
@@ -218,6 +257,91 @@ class SoundEngine {
         return;
       }
     }
+  }
+
+  // ---------- weather and the generator ----------
+
+  private rainGain?: GainNode;
+  private tinGain?: GainNode;
+  private windGain?: GainNode;
+  private genGain?: GainNode;
+
+  /** Rain hiss, drumming on the tin roof, and wind, each looped and faded to the weather. */
+  private startWeather() {
+    const ctx = this.ctx!;
+    const loop = (type: BiquadFilterType, freq: number, q: number) => {
+      const src = ctx.createBufferSource();
+      src.buffer = this.noise;
+      src.loop = true;
+      src.playbackRate.value = 0.7 + Math.random() * 0.3;
+      const f = ctx.createBiquadFilter();
+      f.type = type;
+      f.frequency.value = freq;
+      f.Q.value = q;
+      const g = ctx.createGain();
+      g.gain.value = 0;
+      src.connect(f).connect(g).connect(this.buses.ambience);
+      src.start();
+      return { g, f };
+    };
+    this.rainGain = loop('highpass', 1200, 0.5).g;
+    const tin = loop('bandpass', 2600, 1.4);
+    this.tinGain = tin.g;
+    const wind = loop('lowpass', 420, 1.2);
+    this.windGain = wind.g;
+    // the wind gusts: its filter wanders up and down
+    const lfo = ctx.createOscillator();
+    lfo.frequency.value = 0.13;
+    const depth = ctx.createGain();
+    depth.gain.value = 260;
+    lfo.connect(depth).connect(wind.f.frequency);
+    lfo.start();
+    // the generator: a low diesel chug (sawtooth through a lowpass, beating against a second one)
+    this.genGain = ctx.createGain();
+    this.genGain.gain.value = 0;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 300;
+    for (const f of [52, 53.7]) {
+      const o = ctx.createOscillator();
+      o.type = 'sawtooth';
+      o.frequency.value = f;
+      o.connect(lp);
+      o.start();
+    }
+    const chug = ctx.createOscillator();
+    chug.frequency.value = 9;
+    const chugDepth = ctx.createGain();
+    chugDepth.gain.value = 0.35;
+    const genAmp = ctx.createGain();
+    genAmp.gain.value = 0.65;
+    chug.connect(chugDepth).connect(genAmp.gain);
+    chug.start();
+    lp.connect(genAmp).connect(this.genGain).connect(this.buses.ambience);
+    // rain hitting tin: random louder taps on top of the hiss
+    const timer = window.setInterval(() => {
+      if (!this.ctx || this.ctx.state !== 'running' || !this.tinGain) return;
+      const level = this.tinGain.gain.value;
+      if (level < 0.02) return;
+      for (let i = 0; i < Math.round(level * 10); i++) {
+        this.noiseHit('ambience', { at: Math.random() * 0.25, type: 'bandpass', freq: 3000 + Math.random() * 2000, q: 8, dur: 0.03, peak: 0.08 * level, attack: 0.001 });
+      }
+    }, 250);
+    this.loops.push({ stop: () => clearInterval(timer) });
+  }
+
+  /** rain and wind 0..1; underTin: the listener is under the tin roof (the drumming is loud there). */
+  setWeather(rain: number, wind: number, underTin: boolean) {
+    if (!this.ctx || !this.rainGain) return;
+    const t = this.ctx.currentTime;
+    this.rainGain.gain.setTargetAtTime(0.5 * rain, t, 0.8);
+    this.tinGain!.gain.setTargetAtTime((underTin ? 0.55 : 0.18) * rain, t, 0.8);
+    this.windGain!.gain.setTargetAtTime(0.7 * wind * wind, t, 1.2);
+  }
+
+  setGenerator(on: boolean) {
+    if (!this.ctx || !this.genGain) return;
+    this.genGain.gain.setTargetAtTime(on ? 0.22 : 0, this.ctx.currentTime, on ? 0.4 : 0.8);
   }
 
   // ---------- ambience ----------
@@ -409,6 +533,14 @@ export type SoundName =
   | 'churn'
   | 'roll'
   | 'notify'
-  | 'scooter';
+  | 'scooter'
+  | 'thunder'
+  | 'crash'
+  | 'hammer'
+  | 'crack'
+  | 'whisk'
+  | 'cough'
+  | 'pullcord'
+  | 'clunk';
 
 export const sound = new SoundEngine();

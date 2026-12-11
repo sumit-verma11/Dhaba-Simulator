@@ -13,6 +13,7 @@ import { useGame } from '../game/store';
 import { Interactable } from './Interaction';
 import { usePbr } from './materials';
 import { palette } from './palette';
+import { BrickWalls, Fridge, GeneratorShed, NonVegStation, Roof, usePowered } from './Monsoon';
 
 // The dhaba: a tin-roofed shed with the kitchen at the back,
 // a serving counter, and charpais in front. The front faces the highway (negative Z).
@@ -44,14 +45,16 @@ function Post({ position }: { position: Vec3 }) {
   );
 }
 
+/** A tube light: dark in a power cut unless the generator is running. */
 function TubeLight({ position }: { position: Vec3 }) {
+  const powered = usePowered();
   return (
     <group position={position}>
       <mesh>
         <boxGeometry args={[1.2, 0.05, 0.05]} />
-        <meshStandardMaterial color={palette.tubeLight} emissive={palette.tubeLight} emissiveIntensity={3} />
+        <meshStandardMaterial color={powered ? palette.tubeLight : '#9aa39d'} emissive={palette.tubeLight} emissiveIntensity={powered ? 3 : 0} />
       </mesh>
-      <pointLight color="#dfffe8" intensity={4} distance={9} position={[0, -0.2, 0]} />
+      <pointLight color="#dfffe8" intensity={powered ? 4 : 0} distance={9} position={[0, -0.2, 0]} />
     </group>
   );
 }
@@ -93,7 +96,6 @@ export function Dhaba() {
   const brick = usePbr('brick', [5, 1]);
   const plasterSide = usePbr('plaster', [1.5, 1], { tint: '#efe2c6' });
   const plasterCounter = usePbr('plaster', [2, 0.4], { tint: '#f0d9a8' });
-  const tin = usePbr('tin', [4, 3], { roughness: 0.8 });
 
   return (
     <group>
@@ -149,9 +151,11 @@ export function Dhaba() {
       {[-7.6, -2.5, 2.5, 7.6].map((x) => (
         <Post key={x} position={[x, 1.7, -5.6]} />
       ))}
-      <mesh position={[0, 3.25, 0]} rotation={[-0.08, 0, 0]} castShadow receiveShadow material={tin}>
-        <boxGeometry args={[16.6, 0.05, 12.6]} />
-      </mesh>
+      <Roof />
+      <BrickWalls />
+      <GeneratorShed />
+      <Fridge />
+      <NonVegStation />
 
       {/* signboard above the front edge */}
       <mesh position={[0, 3.8, -6.2]}>

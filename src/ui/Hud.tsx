@@ -9,6 +9,26 @@ import { sound } from '../audio/engine';
 import { lockPointer } from '../scene/Player';
 import { PhoneApp, usePhoneKey } from './PhoneApp';
 import { hygieneLabel, starString } from '../game/reputation';
+import { powerOn, roadClosed } from '../game/weather';
+
+/** Rain, power and flood at a glance (monsoon only). */
+function WeatherChip() {
+  const monsoon = useGame((s) => s.kitchen.weather.season === 'monsoon');
+  const rain = useGame((s) => Math.round(s.kitchen.weather.rain * 10) / 10);
+  const grid = useGame((s) => powerOn(s.kitchen.weather, s.minutes));
+  const gen = useGame((s) => s.kitchen.estate.generator.running);
+  const diesel = useGame((s) => Math.ceil(s.kitchen.estate.generator.diesel));
+  const flood = useGame((s) => Math.round(s.kitchen.weather.flood * 10) / 10);
+  const closed = useGame((s) => roadClosed(s.kitchen.weather));
+  if (!monsoon) return null;
+  return (
+    <>
+      <span title="Weather">{rain > 0.6 ? '⛈ Downpour' : rain > 0.08 ? '🌧 Rain' : '☁ Dry'}</span>
+      {!grid && <span className={gen ? '' : 'angry'} title="Power">{gen ? `⚡ Generator · ${diesel} L` : '⚡ Power cut'}</span>}
+      {flood > 0.05 && <span className={closed ? 'angry' : ''} title="Flood">🌊 {closed ? 'Highway closed' : 'Waterlogged'}</span>}
+    </>
+  );
+}
 
 /** Starts audio (needs a user gesture) and locks the mouse to the game. */
 function play() {
@@ -67,6 +87,7 @@ function ClapBar() {
 function RecipeCard() {
   const [open, setOpen] = useState(true);
   const menu = useGame((s) => s.kitchen.rules.menu);
+  const monsoon = useGame((s) => s.kitchen.weather.season === 'monsoon');
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.code === 'KeyR' && setOpen((o) => !o);
     window.addEventListener('keydown', onKey);
@@ -103,6 +124,38 @@ function RecipeCard() {
           <ol>
             <li>Matka: dahi, then cheeni, then click to churn</li>
             <li>Glass into the matka, malai on top</li>
+          </ol>
+        </>
+      )}
+      {menu.includes('curry') && (
+        <>
+          <b>Chicken curry (handi)</b>
+          <ol>
+            <li>Click the handi: onions into hot oil</li>
+            <li>Keep clicking to stir, every few seconds, or they catch</li>
+            <li>Golden brown? Click the chicken tray: chicken and masala in</li>
+            <li>It simmers. Thali on the handi for a katori</li>
+          </ol>
+        </>
+      )}
+      {menu.includes('omelette') && (
+        <>
+          <b>Anda omelette</b>
+          <ol>
+            <li>Crack 2 eggs, add pyaaz-mirch, click the bowl to whisk</li>
+            <li>Pick up the bowl, pour on the small tawa</li>
+            <li>Golden underneath? Flip once. Thali on the tawa to plate</li>
+          </ol>
+        </>
+      )}
+      {monsoon && (
+        <>
+          <b>Monsoon</b>
+          <ol>
+            <li>Check the forecast on the phone every morning</li>
+            <li>Broken roof: order tin sheets and poles, climb the ladder, hammer in rhythm</li>
+            <li>Power cut: pull the generator cord. Switch it off after</li>
+            <li>Flood: stay open. Stranded drivers walk in hungry</li>
           </ol>
         </>
       )}
@@ -284,6 +337,7 @@ export function Hud() {
         <span className="stars" title="Rating">{starString(rating)} {rating.toFixed(1)}</span>
         <span className={hygiene < 50 ? 'angry' : ''} title="Hygiene">🧽 {hygieneLabel(hygiene)}</span>
         {stats.angry > 0 && <span className="angry">Angry {stats.angry}</span>}
+        <WeatherChip />
       </div>}
 
       {!started ? (

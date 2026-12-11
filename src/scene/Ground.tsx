@@ -1,10 +1,14 @@
 import { CuboidCollider, RigidBody } from '@react-three/rapier';
+import { useFrame } from '@react-three/fiber';
+import * as THREE from 'three';
+import { fx } from './weatherFx';
 import { usePbr } from './materials';
 import { palette } from './palette';
 import { BAYS, BAY_Z, HIGHWAY_Z } from './layout';
 
 // Walkable plot around the dhaba (80 x 60 m). The player cannot leave it.
 const PLOT = { minX: -40, maxX: 40, minZ: -26, maxZ: 34 };
+const WET = new THREE.Color('#6e5a44');
 
 function Field({ position, size, color }: { position: [number, number]; size: [number, number]; color: string }) {
   return (
@@ -22,6 +26,14 @@ export function Ground() {
   const d = PLOT.maxZ - PLOT.minZ;
   const dirt = usePbr('dirt', [20, 15], { tint: '#ffe9cc' });
   const lot = usePbr('dirt', [12, 4], { tint: '#d9c2a2' });
+  // wet earth: darker and with a sheen
+  useFrame(() => {
+    const w = fx.wetness;
+    dirt.color.set('#ffe9cc').lerp(WET, w * 0.55);
+    lot.color.set('#d9c2a2').lerp(WET, w * 0.6);
+    dirt.roughness = 1 - 0.45 * w;
+    lot.roughness = 1 - 0.5 * w;
+  });
   return (
     <group>
       <RigidBody type="fixed" colliders={false}>

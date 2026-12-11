@@ -146,6 +146,12 @@ body,
   pointer-events: none;
   transform: rotate(-1.5deg);
 }
+.recipe {
+  max-height: calc(100vh - 120px);
+  overflow: hidden;
+  /* with many recipes the card shrinks its text to stay on screen */
+  font-size: clamp(11px, 1.6vh, 14px);
+}
 
 .recipe h3 {
   margin: 0 0 6px;
@@ -709,4 +715,102 @@ body,
 .phone-close {
   margin: 10px 18px 14px;
   align-self: center;
+}
+
+/* --- monsoon: weather forecast and upgrades on the phone --- */
+.weather-tab h3 {
+  margin: 0 0 10px;
+  font-size: 15px;
+}
+.weather-tab .timeline {
+  position: relative;
+  height: 34px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #fbe9c3, #fff6dd 50%, #c9d6ea);
+  overflow: hidden;
+}
+.weather-tab .spell {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: #5c7fa8;
+  color: #fff;
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.weather-tab .spell.thunder {
+  background: #3b4a6b;
+}
+.weather-tab .cut {
+  position: absolute;
+  bottom: 0;
+  height: 6px;
+  background: repeating-linear-gradient(45deg, #f2b600, #f2b600 4px, #222 4px, #222 8px);
+}
+.weather-tab .flood {
+  position: absolute;
+  top: 0;
+  height: 5px;
+  background: #8a6a3a;
+}
+.weather-tab .now {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 2px;
+  background: #c62828;
+}
+.weather-tab .timeline-hours {
+  position: relative;
+  height: 16px;
+  font-size: 10px;
+  color: #666;
+}
+.weather-tab .timeline-hours span {
+  position: absolute;
+  transform: translateX(-50%);
+}
+.forecast-list {
+  margin: 10px 0;
+  padding-left: 18px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.forecast-list .cut-item {
+  color: #8a6400;
+}
+.forecast-list .flood-item {
+  color: #7a4a1a;
+  font-weight: 600;
+}
+.upgrades .upgrade {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  border-radius: 8px;
+  background: #f6f1e6;
+}
+.upgrades .upgrade p {
+  margin: 4px 0;
+  font-size: 12px;
+  color: #555;
+}
+.upgrades .upgrade.owned {
+  background: #e7f1e2;
+}
+.upgrades .owned-tag {
+  color: #2e7d32;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.phone-table small.locked {
+  display: block;
+  color: #b05a00;
+  font-size: 11px;
+  margin-bottom: 4px;
 }

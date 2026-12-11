@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { useGame } from '../game/store';
 import { QUEUE_WALK_SEC, TYPES, WALK_SEC, describeOrder, remaining, type Customer } from '../game/customers';
 import { Interactable } from './Interaction';
-import { FLOOR_Y, SEATS, doorSpot, queueSpot, standSpot } from './layout';
+import { FLOOR_Y, SEATS, doorSpot, queueSpot, roadSpot, standSpot } from './layout';
 import { lookAt, pose, sitY, usePerson, type Mood } from './People';
 import { BALLU, VLOGGER, kidLook, manLook, studentLook, truckerLook, womanLook, type Member } from './looks';
 
@@ -74,7 +74,7 @@ function Bubble({ c }: { c: Customer }) {
 function MemberFigure({ c, member, index, count, bubble }: { c: Customer; member: Member; index: number; count: number; bubble?: RefObject<THREE.Group | null> }) {
   const { model, rig } = usePerson(member.model, member.look);
   const group = useRef<THREE.Group>(null);
-  const [dx, dz] = doorSpot(c.bay, TYPES[c.kind]?.vehicle);
+  const [dx, dz] = c.walkIn ? roadSpot(c.id) : doorSpot(c.bay, TYPES[c.kind]?.vehicle);
   const offset = (SEAT_OFFSETS[count] ?? SEAT_OFFSETS[1])[index] ?? 0;
 
   useFrame(({ clock, camera }) => {
@@ -111,6 +111,14 @@ function MemberFigure({ c, member, index, count, bubble }: { c: Customer; member
       const chatting = live.phase === 'waiting' && count > 1 && Math.sin(t * 0.7 + index * 2.1 + live.id) > 0.85;
       const mood: Mood = impatient ? 'impatient' : ordering || chatting ? 'talking' : 'neutral';
       pose(rig, live.phase === 'eating' ? 'eat' : 'sit', t, live.id + index * 1.7, impatient, false, live.phase === 'eating' ? 'neutral' : mood);
+      // rain coming through the broken roof: hands over the head, scowling
+      if (live.phase === 'waiting' && useGame.getState().kitchen.diner.wetSeats?.includes(live.seat)) {
+        rig.upper_arm_L.rotation.set(-2.5, 0, -0.35);
+        rig.upper_arm_R.rotation.set(-2.5, 0, 0.35);
+        rig.forearm_L.rotation.set(-1.5, 0, 0);
+        rig.forearm_R.rotation.set(-1.5, 0, 0);
+        rig.head.rotation.x = 0.25;
+      }
       // waiting customers watch the player come over
       if (live.phase === 'waiting' && camera.position.distanceTo(g.position) < LOOK_RANGE) lookAt(rig, g, camera.position, 0.85);
       if (bubble?.current) bubble.current.position.set(seat.x, 1.75, seat.z);

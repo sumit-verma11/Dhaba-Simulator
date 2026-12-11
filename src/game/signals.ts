@@ -100,6 +100,8 @@ export type Signal =
   | 'roofing_ordered'
   // non-veg
   | 'whisked'
+  | 'stroke_hammer'
+  | 'stroke_whisk'
   | 'chicken_in'
   | 'curry_served'
   | 'stirred'
@@ -128,11 +130,24 @@ export function signalsFor(before: KitchenState, after: KitchenState, target: Ta
   if (before.clap && after.clap && after.clap.scores.length > before.clap.scores.length) {
     const good = after.clap.scores[after.clap.scores.length - 1] >= 0.4;
     const kind = after.clap.kind ?? 'roti';
-    out.push(!good ? 'clap_miss' : kind === 'paratha' ? 'stroke_roll' : kind === 'lassi' ? 'stroke_churn' : 'clap_good');
+    out.push(
+      !good
+        ? 'clap_miss'
+        : kind === 'paratha'
+          ? 'stroke_roll'
+          : kind === 'lassi'
+            ? 'stroke_churn'
+            : kind === 'hammer'
+              ? 'stroke_hammer'
+              : kind === 'whisk'
+                ? 'stroke_whisk'
+                : 'clap_good',
+    );
     return out;
   }
   if (before.clap && !after.clap && (before.clap.kind ?? 'roti') !== 'roti') {
-    out.push(before.clap.kind === 'lassi' ? 'stroke_churn' : 'stroke_roll');
+    const k = before.clap.kind;
+    out.push(k === 'lassi' ? 'stroke_churn' : k === 'hammer' ? 'stroke_hammer' : k === 'whisk' ? 'stroke_whisk' : 'stroke_roll');
     return out;
   }
   if (before.clap && !after.clap) {
