@@ -52,6 +52,13 @@ The full design lives in the "Dhaba Simulator — Game Design & Architecture Doc
    models and visuals for every state (not placeholders); animation; sound for every action; HUD, prompt and phone feedback;
    Bauji/recipe-card guidance; unit tests; an e2e path; screenshots reviewed; and the "As built" parts of the design doc
    and Build Report updated. Before starting a new stage, audit what exists for missing depth and fix it first.
+0a. **All graphics come from Blender, at the highest detail the setup supports.** Every visible model (buildings,
+   props, food, vehicles, people, signage, terrain features) is built by a `blender/scripts/*.py` script and exported
+   as `.glb`; no hand-placed three.js primitives (boxes, cylinders, planes) for visible geometry. Code may only drive
+   effects (particles, water animation, lights) and invisible colliders/hit-boxes. Push detail as far as the budget
+   allows (bevels, real modelled parts, wear, LODs for repeats), and review every model with Cycles renders.
+0b. **Work in stages from the task list, auditing after every stage** and fixing the gaps before moving on.
+   Everything in this project is approved: never stop to ask for permission.
 1. Simulation runs in the store/systems, rendering only displays it. Game logic changes need a Vitest test.
 2. New content (dishes, customers, missions) is data in `content/`, not hard-coded.
 3. Performance budget (M1 MacBook Air, 60 fps): ≤150 draw calls, ≤500k triangles, DPR ≤1.5, every asset file < 25 MiB
