@@ -1,4 +1,5 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
+import { Model, useModelMaterial } from './ChaiStation';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useGame } from '../game/store';
@@ -28,41 +29,35 @@ function signTexture(): THREE.Texture {
   return t;
 }
 
+/** The signboard over the front edge (Blender); the painted name is drawn on its "sign_face" panel. */
 export function Signboard() {
   const map = useMemo(signTexture, []);
-  return (
-    <mesh position={[0, 3.8, -6.25]} rotation={[0, Math.PI, 0]}>
-      <planeGeometry args={[5.4, 0.5]} />
-      <meshStandardMaterial map={map} emissive="#ffffff" emissiveMap={map} emissiveIntensity={0.25} roughness={0.6} />
-    </mesh>
-  );
+  const face = useModelMaterial('dhaba', 'sign_face');
+  useEffect(() => {
+    map.flipY = false;
+    face.map = map;
+    face.emissive.set('#ffffff');
+    face.emissiveMap = map;
+    face.emissiveIntensity = 0.25;
+    face.needsUpdate = true;
+  }, [face, map]);
+  return <Model name="dhaba" node="signboard" />;
 }
 
 /** A sodium street lamp at the lot entrance; it switches on after dusk. */
 export function StreetLamp({ position }: { position: [number, number, number] }) {
   const light = useRef<THREE.PointLight>(null);
-  const bulb = useRef<THREE.MeshStandardMaterial>(null);
+  const bulb = useModelMaterial('dhaba', 'lamp_glow');
   useFrame(() => {
     const minutes = useGame.getState().minutes;
     const night = Math.sin(sunElevation(minutes)) < 0.05 ? 1 : 0;
     if (light.current) light.current.intensity = night * 18;
-    if (bulb.current) bulb.current.emissiveIntensity = night * 4;
+    bulb.emissiveIntensity = night * 4;
   });
   return (
     <group position={position}>
-      <mesh position={[0, 3.5, 0]} castShadow>
-        <cylinderGeometry args={[0.07, 0.1, 7, 8]} />
-        <meshStandardMaterial color="#5f6a6a" metalness={0.6} roughness={0.5} />
-      </mesh>
-      <mesh position={[0.6, 6.95, 0]} rotation={[0, 0, Math.PI / 2]}>
-        <cylinderGeometry args={[0.05, 0.05, 1.2, 8]} />
-        <meshStandardMaterial color="#5f6a6a" metalness={0.6} roughness={0.5} />
-      </mesh>
-      <mesh position={[1.15, 6.85, 0]}>
-        <boxGeometry args={[0.45, 0.12, 0.22]} />
-        <meshStandardMaterial ref={bulb} color="#ffb347" emissive="#ff9a2e" emissiveIntensity={0} />
-      </mesh>
-      <pointLight ref={light} position={[1.15, 6.6, 0]} color="#ffa64d" intensity={0} distance={24} decay={1.6} />
+      <Model name="dhaba" node="street_lamp" />
+      <pointLight ref={light} position={[1.2, 6.6, 0]} color="#ffa64d" intensity={0} distance={24} decay={1.6} />
     </group>
   );
 }

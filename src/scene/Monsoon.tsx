@@ -13,8 +13,7 @@ import { brownLabel } from '../game/curry';
 import { omeletteSide } from '../game/omelette';
 import { Model } from './ChaiStation';
 import { Interactable } from './Interaction';
-import { usePbr } from './materials';
-import { ROOF_SECTIONS, ROOF_SLOPE, ROOF_X, ROOF_Y, ROOF_Z } from './layout';
+import { ROOF_SECTIONS, ROOF_SLOPE, ROOF_Y, ROOF_Z } from './layout';
 
 /** Lights, fans and the fridge have power right now (the grid, or the generator). */
 export function usePowered() {
@@ -23,52 +22,26 @@ export function usePowered() {
 
 const roofY = (z: number) => ROOF_Y + ROOF_SLOPE * z;
 
-/** The roof: one sheet over the kitchen and four sections over the charpais, each whole, broken or new. */
+/** The roof: Blender sheets over the kitchen and four seating sections, each whole (old), new, or torn off
+ * (bare purlins with bent sheets hanging, and the new thirds nailed so far). The rafters and purlins are in
+ * the building shell. */
 export function Roof() {
   const roof = useGame((s) => s.kitchen.estate.roof);
   const repairs = useGame((s) => s.kitchen.estate.repairs);
-  const old = usePbr('tin', [4, 3], { roughness: 0.8 });
-  const fresh = useMemo(() => {
-    const m = old.clone();
-    m.color = new THREE.Color('#e9eef2');
-    m.roughness = 0.35;
-    m.metalness = 0.75;
-    return m;
-  }, [old]);
-  const depth = -ROOF_Z[0];
   return (
     <group>
-      {/* the kitchen half never blows off */}
-      <mesh position={[0, roofY(ROOF_Z[1] / 2), ROOF_Z[1] / 2]} rotation={[-ROOF_SLOPE, 0, 0]} castShadow receiveShadow material={old}>
-        <boxGeometry args={[ROOF_X[1] - ROOF_X[0] + 0.3, 0.05, ROOF_Z[1] + 0.05]} />
-      </mesh>
+      <Model name="dhaba" node="roof_kitchen" />
       {ROOF_SECTIONS.map(([a, b], i) => {
         const w = b - a;
         const cx = (a + b) / 2;
-        const cz = ROOF_Z[0] / 2;
-        if (roof[i] !== 'broken') {
-          return (
-            <mesh key={i} position={[cx, roofY(cz), cz]} rotation={[-ROOF_SLOPE, 0, 0]} castShadow receiveShadow material={roof[i] === 'new' ? fresh : old}>
-              <boxGeometry args={[w + 0.02, 0.05, depth]} />
-            </mesh>
-          );
-        }
-        // torn off: bare purlins, a couple of sheets hanging bent, and new sheets nailed so far
+        if (roof[i] !== 'broken') return <Model key={i} name="dhaba" node={`s${i}_${roof[i] === 'new' ? 'new' : 'old'}`} />;
         const nailed = repairs[i] ?? 0;
         return (
           <group key={i}>
-            {[-2.2, -4.4].map((z) => (
-              <mesh key={z} position={[cx, roofY(z) - 0.06, z]} castShadow>
-                <boxGeometry args={[w, 0.07, 0.07]} />
-                <meshStandardMaterial color="#6b4a2c" roughness={0.9} />
-              </mesh>
-            ))}
             <Model name="tin_sheet" position={[cx - w * 0.25, roofY(-0.4) - 0.05, -0.4]} rotation={[Math.PI + 0.25, 0, 0.1 * i]} scale={[1, 1.1, 1]} />
             {i % 2 === 1 && <Model name="tin_sheet" position={[cx + w * 0.2, roofY(-1) - 0.05, -1]} rotation={[Math.PI + 0.6, 0.3, -0.2]} />}
-            {Array.from({ length: nailed }, (_, k) => (
-              <mesh key={k} position={[a + (w / 3) * (k + 0.5), roofY(cz), cz]} rotation={[-ROOF_SLOPE, 0, 0]} castShadow material={fresh}>
-                <boxGeometry args={[w / 3 + 0.02, 0.05, depth]} />
-              </mesh>
+            {Array.from({ length: Math.min(3, nailed) }, (_, k) => (
+              <Model key={k} name="dhaba" node={`s${i}_third${k}`} />
             ))}
             <Interactable target={`roof${i}`} position={[cx, 0, ROOF_Z[0] + 0.15]}>
               <group rotation={[-0.25, 0, 0]}>
@@ -87,36 +60,20 @@ export function Roof() {
 }
 
 /** Pucca brick walls round the seating once they are built: waist-high at the front with a gap to walk in,
- * full height at the sides. */
+ * full height at the sides (one Blender piece; colliders invisible). */
 export function BrickWalls() {
   const brick = useGame((s) => s.kitchen.estate.walls === 'brick');
-  const front = usePbr('brick', [3, 0.4]);
-  const side = usePbr('brick', [2, 1.2]);
   if (!brick) return null;
   return (
-    <RigidBody type="fixed" colliders="cuboid">
-      {/* front: two runs either side of the entrance */}
-      <mesh position={[-5.4, 0.65, -6.05]} castShadow receiveShadow material={front}>
-        <boxGeometry args={[5.4, 0.9, 0.25]} />
-      </mesh>
-      <mesh position={[5.4, 0.65, -6.05]} castShadow receiveShadow material={front}>
-        <boxGeometry args={[5.4, 0.9, 0.25]} />
-      </mesh>
-      {/* sides of the seating, up to the roof */}
-      <mesh position={[-7.9, 1.6, -2.6]} castShadow receiveShadow material={side}>
-        <boxGeometry args={[0.25, 2.8, 7]} />
-      </mesh>
-      <mesh position={[7.9, 1.6, -2.6]} castShadow receiveShadow material={side}>
-        <boxGeometry args={[0.25, 2.8, 7]} />
-      </mesh>
-      {/* plastered coping on the front walls */}
-      {[-5.4, 5.4].map((x) => (
-        <mesh key={x} position={[x, 1.12, -6.05]} receiveShadow>
-          <boxGeometry args={[5.45, 0.05, 0.3]} />
-          <meshStandardMaterial color="#e6d6b8" roughness={0.9} />
-        </mesh>
-      ))}
-    </RigidBody>
+    <group>
+      <Model name="dhaba" node="brick_walls" />
+      <RigidBody type="fixed" colliders={false}>
+        <CuboidCollider args={[2.7, 0.48, 0.15]} position={[-5.4, 0.68, -6.05]} />
+        <CuboidCollider args={[2.7, 0.48, 0.15]} position={[5.4, 0.68, -6.05]} />
+        <CuboidCollider args={[0.15, 1.4, 3.5]} position={[-7.9, 1.6, -2.6]} />
+        <CuboidCollider args={[0.15, 1.4, 3.5]} position={[7.9, 1.6, -2.6]} />
+      </RigidBody>
+    </group>
   );
 }
 
@@ -168,21 +125,8 @@ export function GeneratorShed() {
   });
   return (
     <group position={GEN as unknown as [number, number, number]}>
-      {/* concrete pad and lean-to */}
-      <mesh position={[0, 0.05, 0]} receiveShadow>
-        <boxGeometry args={[1.8, 0.1, 1.6]} />
-        <meshStandardMaterial color="#8d8a84" roughness={1} />
-      </mesh>
-      {[-0.8, 0.8].map((z) => (
-        <mesh key={z} position={[0.8, 1.15, z]} castShadow>
-          <cylinderGeometry args={[0.04, 0.04, 2.2, 6]} />
-          <meshStandardMaterial color="#6b4a2c" roughness={0.9} />
-        </mesh>
-      ))}
-      <mesh position={[0.1, 2.25, 0]} rotation={[0, 0, -0.18]} castShadow receiveShadow>
-        <boxGeometry args={[1.8, 0.04, 1.9]} />
-        <meshStandardMaterial color="#8f877c" roughness={0.6} metalness={0.6} />
-      </mesh>
+      {/* concrete pad and tin lean-to */}
+      <Model name="dhaba" node="gen_shed" />
       <RigidBody type="fixed" colliders={false}>
         <CuboidCollider args={[0.45, 0.4, 0.35]} position={[0, 0.5, 0]} />
       </RigidBody>

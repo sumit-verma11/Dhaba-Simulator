@@ -11,6 +11,7 @@ import bpy
 from common import box, cylinder, export, lathe, material, reset, torus
 from people import person
 from monsoon import MONSOON
+from dhaba import DHABA
 
 CLAY = dict(color='#a8573a', roughness=0.95)
 SOOT = dict(color='#2a1d16', roughness=1.0)
@@ -336,7 +337,7 @@ def truck():
 
 PROPS = {f.__name__: f for f in (tandoor, patila, chai_glass, thali, gas_stove, gas_cylinder, milk_can, charpai,
                                   paraat, handi, chulha, trucker, truck, person_man, person_woman, person_student,
-                                  person_kid, person_chotu, tawa, chakla, matka, car, motorbike, *MONSOON)}
+                                  person_kid, person_chotu, tawa, chakla, matka, car, motorbike, *MONSOON, *DHABA)}
 
 if __name__ == '__main__':
     names = sys.argv[1:] or list(PROPS)

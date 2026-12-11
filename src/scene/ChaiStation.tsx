@@ -15,10 +15,13 @@ const model = (name: string) => `${base}models/${name}.glb`;
 const TOP = 1.1;
 const Z = 5.25;
 
-export function Model({ name, ...props }: { name: string } & ThreeElements['group']) {
+/** A Blender model; `node` picks one named piece out of a multi-piece file (e.g. dhaba.glb's "shell"). */
+export function Model({ name, node, ...props }: { name: string; node?: string } & ThreeElements['group']) {
   const { scene } = useGLTF(model(name));
   const clone = useMemo(() => {
-    const c = scene.clone(true);
+    const src = node ? scene.getObjectByName(node) : scene;
+    if (!src) throw new Error(`model ${name} has no piece "${node}"`);
+    const c = src.clone(true);
     c.traverse((o) => {
       if ((o as THREE.Mesh).isMesh) {
         o.castShadow = true;
@@ -26,8 +29,16 @@ export function Model({ name, ...props }: { name: string } & ThreeElements['grou
       }
     });
     return c;
-  }, [scene]);
+  }, [scene, node, name]);
   return <primitive object={clone} {...props} />;
+}
+
+/** A named material inside a Blender model (shared by every copy), for code-driven glow and colour. */
+export function useModelMaterial(name: string, material: string): THREE.MeshStandardMaterial {
+  const { materials } = useGLTF(model(name));
+  const m = materials[material] as THREE.MeshStandardMaterial | undefined;
+  if (!m) throw new Error(`model ${name} has no material "${material}"`);
+  return m;
 }
 
 /** Liquid inside the patila: level and colour follow what has been added. */
