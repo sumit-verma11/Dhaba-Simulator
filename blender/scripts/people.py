@@ -1086,14 +1086,36 @@ def build_person(style):
     return arm, parts
 
 
+LOD_RATIO = 0.28
+LOD_SKIP = ('shine', 'nosehole', 'nostril', 'lobe', 'button', 'motif', 'tassel', 'lace', 'pen', 'wc_button', 'bindi', 'nosepin', 'earbowl')
+
+
+def add_lods(arm):
+    """A low-detail copy of every mesh, named 'lod_<name>', for people far from the camera
+    (the decimation runs at export; the copies keep their skin weights)."""
+    for o in [o for o in bpy.context.scene.objects if o.type == 'MESH']:
+        base = o.name.replace('var_', '')
+        if any(base.startswith(k) for k in LOD_SKIP) or len(o.data.polygons) < 60:
+            continue
+        c = o.copy()
+        c.data = o.data.copy()
+        c.name = c.data.name = 'lod_' + o.name
+        link(c)
+        c.parent = arm
+        mod = c.modifiers.new('lod', 'DECIMATE')
+        mod.ratio = LOD_RATIO
+        c.modifiers.move(len(c.modifiers) - 1, 0)
+
+
 def person(filename, style='trucker'):
     arm, _ = build_person(style)
+    add_lods(arm)
     os.makedirs(OUT_DIR, exist_ok=True)
     path = os.path.join(OUT_DIR, filename)
     bpy.ops.object.select_all(action='SELECT')
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_apply=True, export_yup=True,
                               export_skins=True, export_animations=False, export_morph=False)
     meshes = [o for o in bpy.context.scene.objects if o.type == 'MESH']
-    tris = sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in meshes if not o.name.startswith('var_'))
+    tris = sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in meshes if not o.name.startswith(('var_', 'lod_')))
     print(f'exported {filename}: {len(meshes)} meshes, ~{tris} triangles before options, {len(arm.data.bones)} bones')
     return path

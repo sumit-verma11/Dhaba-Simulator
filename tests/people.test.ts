@@ -22,7 +22,7 @@ describe('people models', () => {
   for (const name of MODELS) {
     it(`${name}: one smoothly skinned mesh with every joint, standing about 1.7–1.9 m tall`, async () => {
       const scene = await load(name);
-      const { model, rig } = buildPerson(scene, { show: [] });
+      const { mesh: model, rig } = buildPerson(scene, { show: [] });
       for (const j of ALL_JOINTS) expect(rig[j], j).toBeTruthy();
       const mesh = model as THREE.SkinnedMesh;
       expect(mesh.isSkinnedMesh).toBe(true);
@@ -43,10 +43,23 @@ describe('people models', () => {
     });
   }
 
+  it('far away people use a low-detail mesh on the same skeleton, with the same parts', async () => {
+    const scene = await load('person_woman');
+    const { model, mesh, far } = buildPerson(scene, { show: ['dupatta', 'hair_bun'] });
+    expect(far).toBeTruthy();
+    expect(far!.skeleton).toBe(mesh.skeleton);
+    expect(tris(far!)).toBeLessThan(tris(mesh) * 0.4);
+    expect(tris(far!)).toBeGreaterThan(tris(mesh) * 0.1);
+    const bare = buildPerson(scene, { show: [] }).far!;
+    expect(tris(bare)).toBeLessThan(tris(far!)); // the dupatta and bun are in the far mesh too
+    expect((model as THREE.LOD).isLOD).toBe(true);
+    expect((model as THREE.LOD).levels.length).toBe(2);
+  });
+
   it('optional parts appear only when chosen', async () => {
     const scene = await load('trucker');
-    const bare = buildPerson(scene, { show: [] }).model as THREE.SkinnedMesh;
-    const dressed = buildPerson(scene, { show: ['turban', 'beard_full', 'belly'] }).model as THREE.SkinnedMesh;
+    const bare = buildPerson(scene, { show: [] }).mesh;
+    const dressed = buildPerson(scene, { show: ['turban', 'beard_full', 'belly'] }).mesh;
     expect(dressed.geometry.getAttribute('position').count).toBeGreaterThan(bare.geometry.getAttribute('position').count);
     const top = new THREE.Box3().setFromBufferAttribute(dressed.geometry.getAttribute('position') as THREE.BufferAttribute).max.y;
     expect(top).toBeGreaterThan(1.78); // the turban sits on top of the head
@@ -54,7 +67,7 @@ describe('people models', () => {
 
   it('colours come from the look', async () => {
     const scene = await load('person_man');
-    const m = buildPerson(scene, { show: [], top: '#ff0000' }).model as THREE.SkinnedMesh;
+    const m = buildPerson(scene, { show: [], top: '#ff0000' }).mesh;
     const c = m.geometry.getAttribute('color');
     let red = 0;
     for (let i = 0; i < c.count; i++) if (c.getX(i) > 0.9 && c.getY(i) < 0.05) red++;
@@ -64,7 +77,9 @@ describe('people models', () => {
 
 describe('animating faces and limbs', () => {
   const skinned = (m: THREE.SkinnedMesh) => {
-    m.updateMatrixWorld(true);
+    let top: THREE.Object3D = m;
+    while (top.parent) top = top.parent; // the bones live beside the meshes, in the LOD group
+    top.updateMatrixWorld(true);
     m.skeleton.update();
     const v = new THREE.Vector3();
     return Array.from({ length: m.geometry.getAttribute('position').count }, (_, i) => m.getVertexPosition(i, v).clone());
@@ -73,7 +88,7 @@ describe('animating faces and limbs', () => {
 
   it('blinking, talking, smiling and frowning only move the face', async () => {
     const scene = await load('person_man');
-    const { model, rig } = buildPerson(scene, { show: ['hair_short'] });
+    const { mesh: model, rig } = buildPerson(scene, { show: ['hair_short'] });
     const m = model as THREE.SkinnedMesh;
     const rest = skinned(m);
     rig.jaw.rotation.x = 0.25;
@@ -96,14 +111,14 @@ describe('animating faces and limbs', () => {
 
   it('closing the eyelids brings the lids down over the eyes', async () => {
     const scene = await load('person_woman');
-    const { model, rig } = buildPerson(scene, { show: [] });
+    const { mesh: model, rig } = buildPerson(scene, { show: [] });
     const m = model as THREE.SkinnedMesh;
     const lid = m.skeleton.bones.indexOf(rig.lid_L);
     const si = m.geometry.getAttribute('skinIndex');
     const mine = Array.from({ length: si.count }, (_, i) => i).filter((i) => si.getX(i) === lid);
     expect(mine.length).toBeGreaterThan(50);
-    const eyeZ = new THREE.Vector3().setFromMatrixPosition(rig.lid_L.matrixWorld).z;
     const rest = skinned(m);
+    const eyeZ = new THREE.Vector3().setFromMatrixPosition(rig.lid_L.matrixWorld).z;
     const front = mine.filter((i) => rest[i].z > eyeZ + 0.008); // the half of the lid in front of the eye
     expect(front.length).toBeGreaterThan(10);
     const low = () => {
@@ -117,7 +132,7 @@ describe('animating faces and limbs', () => {
 
   it('bending a knee moves the foot forward, not off into space', async () => {
     const scene = await load('trucker');
-    const { model, rig } = buildPerson(scene, { show: [] });
+    const { mesh: model, rig } = buildPerson(scene, { show: [] });
     const m = model as THREE.SkinnedMesh;
     rig.thigh_L.rotation.x = -Math.PI / 2;
     rig.shin_L.rotation.x = Math.PI / 2;
@@ -129,7 +144,7 @@ describe('animating faces and limbs', () => {
 
   it('rotations are in the character frame: x < 0 swings an arm forward, whatever the bone rest pose', async () => {
     const scene = await load('person_student');
-    const { model, rig } = buildPerson(scene, { show: [] });
+    const { mesh: model, rig } = buildPerson(scene, { show: [] });
     const m = model as THREE.SkinnedMesh;
     const restZ = boxOf(skinned(m)).max.z;
     rig.upper_arm_R.rotation.x = -Math.PI / 2;
@@ -146,8 +161,8 @@ describe('animating faces and limbs', () => {
 describe('variants with several materials', () => {
   it('a two-colour part (pigtails with ribbons, watch with a face) shows as one choice', async () => {
     const scene = await load('person_kid');
-    const bare = buildPerson(scene, { show: [] }).model as THREE.SkinnedMesh;
-    const tails = buildPerson(scene, { show: ['hair_pigtails'] }).model as THREE.SkinnedMesh;
+    const bare = buildPerson(scene, { show: [] }).mesh;
+    const tails = buildPerson(scene, { show: ['hair_pigtails'] }).mesh;
     expect(tails.geometry.getAttribute('position').count).toBeGreaterThan(bare.geometry.getAttribute('position').count + 300);
   });
 });

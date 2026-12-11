@@ -36,12 +36,13 @@ export function face(rig: Rig, t: number, seed: number, mood: Mood = 'neutral', 
   const period = 3 + (seed % 7) * 0.3;
   const phase = (t + seed * 0.77) % period;
   const blink = phase < 0.15 ? Math.sin((phase / 0.15) * Math.PI) : 0;
-  const squint = mood === 'angry' ? 0.45 : mood === 'impatient' ? 0.2 : mood === 'happy' ? 0.25 : 0;
+  // a relaxed lid rests over the top of the iris (0 would leave a startled stare)
+  const squint = mood === 'angry' ? 0.55 : mood === 'impatient' ? 0.38 : mood === 'happy' ? 0.42 : 0.3;
   const lid = squint + (1.15 - squint) * blink;
   rig.lid_L.rotation.x = lid;
   rig.lid_R.rotation.x = lid;
   // brows: inner ends down when cross, outer ends down (a soft, worried look) when impatient
-  const tilt = mood === 'angry' ? 0.32 : mood === 'impatient' ? -0.12 : mood === 'happy' ? -0.06 : 0;
+  const tilt = mood === 'angry' ? 0.38 : mood === 'impatient' ? -0.08 : mood === 'happy' ? 0.02 : 0.1; // a calm, level brow at rest
   rig.brow_L.rotation.z = tilt;
   rig.brow_R.rotation.z = -tilt;
   // jaw: chewing, talking (syllables), shouting, or closed
@@ -152,8 +153,12 @@ export function pose(rig: Rig, kind: PoseKind, t: number, seed: number, impatien
   rig.hand_R.rotation.x = -0.3;
   rig.upper_arm_L.rotation.x = -0.55;
   rig.upper_arm_R.rotation.x = -0.55;
+  rig.upper_arm_L.rotation.z = -0.14; // elbows in, so the hands land on the knees, not out to the sides
+  rig.upper_arm_R.rotation.z = 0.14;
   rig.forearm_L.rotation.x = -0.75;
   rig.forearm_R.rotation.x = -0.75;
+  rig.forearm_L.rotation.z = -0.12;
+  rig.forearm_R.rotation.z = 0.12;
   rig.torso.rotation.x = 0.04 + breathe; // a slight slouch
   rig.head.rotation.y = Math.sin(t * 0.45 + seed) * 0.45; // looking around
   if (impatient) {

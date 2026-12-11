@@ -31,6 +31,9 @@ export const sitY = (scale: number) => 0.745 - HIP * scale;
 /** The rest pose holds the arms ~12° out from the sides (clear of loose kurtas); a control of 0 brings
  * them most of the way in, so poses written for arms hanging straight down still read right. */
 const ARM_IN = 0.08;
+/** Default head scale for adults and how much (metres) the neck is shortened. */
+export const HEAD_SCALE = 1.1;
+const NECK_SHORTEN = 0.018;
 
 /** How one person looks: colours by material name, which optional parts to show, and proportions. */
 export type Look = {
@@ -49,8 +52,11 @@ export type Paint = Look;
 const COLOUR_KEYS: Record<string, keyof Look> = { kurta: 'top', turban: 'head', pajama: 'legs', skin: 'skin', hair: 'hair', trim: 'trim', beard: 'hair' };
 
 const variantOf = (o: THREE.Object3D | null): string | null => {
-  // a part with several materials loads as a group 'var_x' holding meshes 'var_x_1', 'var_x_2'
-  for (let x = o; x; x = x.parent) if (x.name.startsWith('var_')) return x.name.slice(4).replace(/_\d+$/, '');
+  // a part with several materials loads as a group 'var_x' holding meshes 'var_x_1', 'var_x_2'; low-detail copies are 'lod_var_x'
+  for (let x = o; x; x = x.parent) {
+    const name = x.name.replace(/^lod_/, '');
+    if (name.startsWith('var_')) return name.slice(4).replace(/_\d+$/, '');
+  }
   return null;
 };
 
@@ -114,6 +120,57 @@ function controlled(bone: THREE.Bone, c: Control) {
 }
 
 /** Builds one skinned, vertex-coloured mesh from a loaded person scene, for one look. */
+/** Beyond this distance (m) a person is drawn with the low-detail meshes ('lod_' in the model). */
+export const LOD_DISTANCE = 9;
+const isLod = (o: THREE.Object3D | null): boolean => {
+  for (let x = o; x; x = x.parent) if (x.name.startsWith('lod_')) return true;
+  return false;
+};
+
+/** One model mesh as a coloured, skinned geometry in model space, its weights remapped onto `index`. */
+function partGeometry(mesh: THREE.SkinnedMesh, look: Look, index: Map<string, number>) {
+    const g0 = mesh.geometry;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', floatAttr(g0.getAttribute('position'), 3));
+    g.setAttribute('normal', floatAttr(g0.getAttribute('normal'), 3));
+    if (g0.index) g.setIndex(Array.from(g0.index.array));
+    if (mesh.isSkinnedMesh) restShape(mesh, g);
+    else g.applyMatrix4(mesh.matrixWorld);
+    const mat = mesh.material as THREE.MeshStandardMaterial;
+    const key = COLOUR_KEYS[mat.name];
+    const colour = new THREE.Color().copy(mat.color);
+    if (key && look[key]) colour.set(look[key] as string);
+    if (mat.metalness > 0.5) colour.lerp(new THREE.Color(1, 1, 1), 0.15); // gold and steel read brighter without reflections
+    const n = g.getAttribute('position').count;
+    const colours = new Float32Array(n * 3);
+    const skinIndex = new Uint16Array(n * 4);
+    const skinWeight = new Float32Array(n * 4);
+    const si = g0.getAttribute('skinIndex');
+    const sw = g0.getAttribute('skinWeight');
+    const srcOrder = mesh.isSkinnedMesh ? mesh.skeleton.bones.map((b) => index.get(b.name) ?? 0) : [];
+    for (let i = 0; i < n; i++) {
+      colours[i * 3] = colour.r;
+      colours[i * 3 + 1] = colour.g;
+      colours[i * 3 + 2] = colour.b;
+      if (si && sw) {
+        let total = 0;
+        for (let k = 0; k < 4; k++) {
+          skinIndex[i * 4 + k] = srcOrder[si.getComponent(i, k)] ?? 0;
+          skinWeight[i * 4 + k] = sw.getComponent(i, k);
+          total += skinWeight[i * 4 + k];
+        }
+        for (let k = 0; k < 4; k++) skinWeight[i * 4 + k] = total > 0 ? skinWeight[i * 4 + k] / total : k === 0 ? 1 : 0;
+      } else {
+        skinIndex[i * 4] = index.get('head')!;
+        skinWeight[i * 4] = 1;
+      }
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(colours, 3));
+    g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(skinIndex, 4));
+    g.setAttribute('skinWeight', new THREE.BufferAttribute(skinWeight, 4));
+    return g;
+}
+
 export function buildPerson(scene: THREE.Object3D, look: Look) {
   scene.updateMatrixWorld(true);
   const show = new Set(look.show ?? []);
@@ -157,64 +214,41 @@ export function buildPerson(scene: THREE.Object3D, look: Look) {
   const index = new Map(order.map((b, i) => [b.name, i]));
 
   // --- geometry: every visible skinned mesh in the rest pose, coloured by its material ---
-  const parts: THREE.BufferGeometry[] = [];
-  scene.traverse((o) => {
-    const mesh = o as THREE.SkinnedMesh;
-    if (!mesh.isMesh) return;
-    const v = variantOf(mesh);
-    if (v && !show.has(v)) return;
-    const g0 = mesh.geometry;
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', floatAttr(g0.getAttribute('position'), 3));
-    g.setAttribute('normal', floatAttr(g0.getAttribute('normal'), 3));
-    if (g0.index) g.setIndex(Array.from(g0.index.array));
-    if (mesh.isSkinnedMesh) restShape(mesh, g);
-    else g.applyMatrix4(mesh.matrixWorld);
-    const mat = mesh.material as THREE.MeshStandardMaterial;
-    const key = COLOUR_KEYS[mat.name];
-    const colour = new THREE.Color().copy(mat.color);
-    if (key && look[key]) colour.set(look[key] as string);
-    if (mat.metalness > 0.5) colour.lerp(new THREE.Color(1, 1, 1), 0.15); // gold and steel read brighter without reflections
-    const n = g.getAttribute('position').count;
-    const colours = new Float32Array(n * 3);
-    const skinIndex = new Uint16Array(n * 4);
-    const skinWeight = new Float32Array(n * 4);
-    const si = g0.getAttribute('skinIndex');
-    const sw = g0.getAttribute('skinWeight');
-    const srcOrder = mesh.isSkinnedMesh ? mesh.skeleton.bones.map((b) => index.get(b.name as Joint) ?? 0) : [];
-    for (let i = 0; i < n; i++) {
-      colours[i * 3] = colour.r;
-      colours[i * 3 + 1] = colour.g;
-      colours[i * 3 + 2] = colour.b;
-      if (si && sw) {
-        let total = 0;
-        for (let k = 0; k < 4; k++) {
-          skinIndex[i * 4 + k] = srcOrder[si.getComponent(i, k)] ?? 0;
-          skinWeight[i * 4 + k] = sw.getComponent(i, k);
-          total += skinWeight[i * 4 + k];
-        }
-        for (let k = 0; k < 4; k++) skinWeight[i * 4 + k] = total > 0 ? skinWeight[i * 4 + k] / total : k === 0 ? 1 : 0;
-      } else {
-        skinIndex[i * 4] = index.get('head')!;
-        skinWeight[i * 4] = 1;
-      }
-    }
-    g.setAttribute('color', new THREE.BufferAttribute(colours, 3));
-    g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(skinIndex, 4));
-    g.setAttribute('skinWeight', new THREE.BufferAttribute(skinWeight, 4));
-    parts.push(g);
-  });
-  const geometry = mergeGeometries(parts, false)!;
-  parts.forEach((g) => g.dispose());
-  geometry.computeBoundingSphere();
-  geometry.boundingSphere!.radius += 0.6; // limbs swing outside the rest pose
-
+  const collect = (lod: boolean) => {
+    const parts: THREE.BufferGeometry[] = [];
+    scene.traverse((o) => {
+      const mesh = o as THREE.SkinnedMesh;
+      if (!mesh.isMesh || isLod(mesh) !== lod) return;
+      const v = variantOf(mesh);
+      if (v && !show.has(v)) return;
+      parts.push(partGeometry(mesh, look, index));
+    });
+    const g = mergeGeometries(parts, false)!;
+    parts.forEach((x) => x.dispose());
+    g.computeBoundingSphere();
+    g.boundingSphere!.radius += 0.6; // limbs swing outside the rest pose
+    return g;
+  };
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0, side: THREE.DoubleSide });
-  const mesh = new THREE.SkinnedMesh(geometry, material);
+  const mesh = new THREE.SkinnedMesh(collect(false), material);
   mesh.castShadow = true;
-  mesh.add(root!);
-  mesh.updateMatrixWorld(true);
-  mesh.bind(new THREE.Skeleton(order));
+  const group = new THREE.LOD();
+  group.add(root!);
+  group.updateMatrixWorld(true);
+  const skeleton = new THREE.Skeleton(order);
+  mesh.bind(skeleton);
+  group.addLevel(mesh, 0);
+  let far: THREE.SkinnedMesh | null = null;
+  let hasLod = false;
+  scene.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh && isLod(o)) hasLod = true;
+  });
+  if (hasLod) {
+    far = new THREE.SkinnedMesh(collect(true), material);
+    far.castShadow = true;
+    far.bind(skeleton);
+    group.addLevel(far, LOD_DISTANCE);
+  }
 
   // --- controls in the character's frame ---
   for (const name of ALL_JOINTS) {
@@ -225,7 +259,11 @@ export function buildPerson(scene: THREE.Object3D, look: Look) {
     if (name === 'upper_arm_R') c.offset = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), ARM_IN);
     controlled(bones.get(name)!, c);
   }
-  if (look.headScale) bones.get('head')!.scale.setScalar(look.headScale);
+  // stylised proportions: a head ~10% bigger than life and a slightly shorter neck read better at game
+  // distances (children go bigger still through look.headScale)
+  const head = bones.get('head')!;
+  head.scale.setScalar(look.headScale ?? HEAD_SCALE);
+  head.position.multiplyScalar(1 - NECK_SHORTEN / Math.max(head.position.length(), 1e-6));
   const rig = Object.fromEntries(ALL_JOINTS.map((j) => [j, bones.get(j)!])) as unknown as Rig;
-  return { model: mesh as THREE.Object3D, rig };
+  return { model: group as THREE.Object3D, rig, mesh, far };
 }

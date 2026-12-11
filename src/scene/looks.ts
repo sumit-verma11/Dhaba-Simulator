@@ -63,7 +63,7 @@ export function kidLook(seed: number): Look {
     hair: pick(HAIR, seed, 4),
     top: pick(TEES, seed, 5),
     legs: pick(['#5d4037', '#1565c0', '#c2185b', '#2e7d32'], seed, 6),
-    headScale: 1.22,
+    headScale: 1.32,
   };
 }
 
