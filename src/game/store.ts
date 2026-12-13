@@ -90,7 +90,7 @@ export type GameState = {
 export const STARTING_CASH = 2000;
 
 const params = new URLSearchParams(globalThis.location?.search ?? '');
-const TEST_MODE = params.has('shot');
+export const TEST_MODE = params.has('shot');
 // tests run without saving unless they ask for it with ?save
 const storage = typeof localStorage !== 'undefined' && (!TEST_MODE || params.has('save')) ? localStorage : undefined;
 

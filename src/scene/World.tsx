@@ -3,7 +3,7 @@ import { Canvas, useFrame } from '@react-three/fiber';
 import { KeyboardControls } from '@react-three/drei';
 import { Physics } from '@react-three/rapier';
 import * as THREE from 'three';
-import { useGame } from '../game/store';
+import { TEST_MODE, useGame } from '../game/store';
 import { Environment } from './Environment';
 import { Ground } from './Ground';
 import { Highway } from './Highway';
@@ -39,7 +39,11 @@ export function World() {
         dpr={[1, 1.5]}
         camera={{ fov: 70, near: 0.1, far: 400, position: [SPAWN_POINT.at[0], 1.6, SPAWN_POINT.at[2]] }}
         gl={{ antialias: true }}
-        onCreated={({ camera }) => camera.lookAt(...SPAWN_POINT.look)}
+        onCreated={({ camera, scene, gl }) => {
+          camera.lookAt(...SPAWN_POINT.look);
+          // test hook: ?shot exposes the scene and renderer for inspection scripts
+          if (TEST_MODE) Object.assign(window, { __scene: scene, __gl: gl });
+        }}
       >
         <Suspense fallback={null}>
           <Environment />

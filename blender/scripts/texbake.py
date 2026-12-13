@@ -26,8 +26,9 @@ RECIPE_VERSION = 4  # bump to re-bake every texture
 TILE = {
     'brick': 1.84, 'plaster': 2.0, 'plaster_pink': 2.0, 'concrete': 3.0, 'tin_old': 2.0, 'tin_new': 2.0,
     'wood': 1.2, 'wood_painted': 1.2, 'kadappa': 1.5, 'tile': 0.9, 'bark': 1.0, 'cement': 2.0,
-    'brick_raw': 1.84, 'signboard': 2.0, 'asphalt': 4.0, 'dirt': 4.0, 'clay': 0.6, 'gamchha': 0.6, 'gravel': 3.0, 'field_mustard': 3.0, 'field_wheat': 3.0,
+    'brick_raw': 1.84, 'signboard': 2.0, 'asphalt': 4.0, 'dirt': 4.0, 'clay': 0.6, 'gamchha': 0.6, 'gravel': 3.0, 'field_mustard': 3.0, 'field_wheat': 3.0, 'rope_weave': 0.32,
 }
+ALPHA_KINDS = {'rope_weave'}
 METALLIC = {'tin_old': 0.55, 'tin_new': 0.9}
 
 
@@ -427,13 +428,50 @@ def _field(g, mustard=True):
     return col, 0.95, height, 1.2
 
 
+def _rope_weave(g):
+    """Charpai bed: jute rope woven over-and-under in two directions with open gaps between strands.
+    8 strands each way per tile; the colour carries the rope's twist; alpha cuts the gaps."""
+    u, v = g.uv()
+    n = 8.0
+    a = g.math('FRACT', g.math('MULTIPLY', u, n))
+    b = g.math('FRACT', g.math('MULTIPLY', v, n))
+    da = g.math('ABSOLUTE', g.math('SUBTRACT', a, 0.5))
+    db = g.math('ABSOLUTE', g.math('SUBTRACT', b, 0.5))
+    ma = g.ramp(da, [(0.27, 1.0), (0.3, 0.0)])   # strand running along v (centred in u cells)
+    mb = g.ramp(db, [(0.27, 1.0), (0.3, 0.0)])   # strand running along u
+    # rounded cross-section
+    ha = g.math('MULTIPLY', ma, g.math('SQRT', g.math('MAXIMUM', 0.0, g.math('SUBTRACT', 1.0, g.math('POWER', g.math('MULTIPLY', da, 3.4), 2.0)))))
+    hb = g.math('MULTIPLY', mb, g.math('SQRT', g.math('MAXIMUM', 0.0, g.math('SUBTRACT', 1.0, g.math('POWER', g.math('MULTIPLY', db, 3.4), 2.0)))))
+    # over-under: which strand is on top alternates cell by cell
+    cell = g.math('MODULO', g.math('ADD', g.math('FLOOR', g.math('MULTIPLY', u, n)), g.math('FLOOR', g.math('MULTIPLY', v, n))), 2.0)
+    top_a = g.math('ADD', g.math('MULTIPLY', ha, g.math('ADD', 0.6, g.math('MULTIPLY', cell, 0.4))), 0.0)
+    top_b = g.math('MULTIPLY', hb, g.math('SUBTRACT', 1.0, g.math('MULTIPLY', cell, 0.4)))
+    height = g.math('MAXIMUM', top_a, top_b)
+    a_on_top = g.math('GREATER_THAN', top_a, top_b)
+    # twist: diagonal stripes along each strand
+    twist_a = g.math('SINE', g.math('MULTIPLY', g.math('ADD', v, g.math('MULTIPLY', a, 0.12)), 220.0))
+    twist_b = g.math('SINE', g.math('MULTIPLY', g.math('ADD', u, g.math('MULTIPLY', b, 0.12)), 220.0))
+    twist = g.mix(a_on_top, g.node('ShaderNodeCombineXYZ', X=twist_b, Y=twist_b, Z=twist_b).outputs[0],
+                  g.node('ShaderNodeCombineXYZ', X=twist_a, Y=twist_a, Z=twist_a).outputs[0])
+    tw = g.node('ShaderNodeSeparateXYZ', Vector=twist).outputs[0]
+    base = g.mix(g.ramp(g.noise(6, 4, 0.5), [(0.3, 0.0), (0.7, 1.0)]), '#c9a86c', '#a8854e')
+    col = g.mix(g.math('MULTIPLY', g.math('ADD', tw, 1.0), 0.18), base, '#6e5430')
+    fuzz = g.noise(200, 4, 0.7, seed=3)
+    col = g.mix(g.math('MULTIPLY', fuzz, 0.2), col, '#e2cfa0')
+    # shade the lower strand where it dives under
+    col = g.mix(g.math('MULTIPLY', g.math('SUBTRACT', 1.0, height), 0.5), col, '#3e2f1c')
+    alpha = g.math('MAXIMUM', ma, mb)
+    height = g.math('ADD', g.math('MULTIPLY', height, 0.9), g.math('MULTIPLY', tw, 0.05))
+    return col, 0.95, height, 1.2, alpha
+
+
 RECIPES = {
     'brick': _brick, 'brick_raw': lambda g: _brick(g, raw=True), 'plaster': _plaster,
     'plaster_pink': lambda g: _plaster(g, '#e8b7a3', '#c99582'), 'concrete': _concrete, 'cement': _cement,
     'tin_old': _tin, 'tin_new': lambda g: _tin(g, new=True), 'wood': _wood,
     'wood_painted': lambda g: _wood(g, painted=True), 'kadappa': _kadappa, 'tile': _tile, 'bark': _bark,
     'signboard': _signboard, 'clay': _clay, 'gamchha': _gamchha, 'dirt': _dirt, 'gravel': _gravel,
-    'asphalt': _asphalt, 'field_mustard': _field, 'field_wheat': lambda g: _field(g, mustard=False),
+    'rope_weave': _rope_weave, 'asphalt': _asphalt, 'field_mustard': _field, 'field_wheat': lambda g: _field(g, mustard=False),
 }
 
 
@@ -441,7 +479,8 @@ RECIPES = {
 def _bake_set(kind, size):
     """Bakes colour, roughness and normal for one recipe; returns {map: image}. Cached on disk."""
     os.makedirs(CACHE, exist_ok=True)
-    paths = {m: os.path.join(CACHE, f'{kind}_{m}_v{RECIPE_VERSION}_{size}.png') for m in ('color', 'rough', 'normal')}
+    names = ('color', 'rough', 'normal') + (('alpha',) if kind in ALPHA_KINDS else ())
+    paths = {m: os.path.join(CACHE, f'{kind}_{m}_v{RECIPE_VERSION}_{size}.png') for m in names}
     if all(os.path.exists(p) for p in paths.values()):
         out = {}
         for m, p in paths.items():
@@ -470,7 +509,9 @@ def _bake_set(kind, size):
     mat.use_nodes = True
     g = G(mat)
     bsdf = g.n.get('Principled BSDF')
-    col, rough, height, strength = RECIPES[kind](g)
+    res = RECIPES[kind](g)
+    col, rough, height, strength = res[:4]
+    alpha = res[4] if len(res) > 4 else None
     g._in(bsdf.inputs['Base Color'], col)
     g._in(bsdf.inputs['Roughness'], rough)
     bump = g.node('ShaderNodeBump', Strength=1.0, Distance=0.014 * strength)
@@ -483,7 +524,16 @@ def _bake_set(kind, size):
     plane.select_set(True)
     bpy.context.view_layer.objects.active = plane
     out = {}
-    for m, btype in (('color', 'DIFFUSE'), ('rough', 'ROUGHNESS'), ('normal', 'NORMAL')):
+    maps = [('color', 'DIFFUSE'), ('rough', 'ROUGHNESS'), ('normal', 'NORMAL')]
+    if alpha is not None:
+        # the mask is baked as emission and later packed into the colour map's alpha
+        emit = g.node('ShaderNodeEmission', Strength=1.0)
+        g._in(emit.inputs['Color'], alpha)
+        out_node = [n for n in g.n if n.bl_idname == 'ShaderNodeOutputMaterial'][0]
+        maps.append(('alpha', 'EMIT'))
+    for m, btype in maps:
+        if btype == 'EMIT':
+            g.l.new(emit.outputs[0], out_node.inputs['Surface'])
         img = bpy.data.images.new(f'{kind}_{m}', size, size, alpha=False)
         if m != 'color':
             img.colorspace_settings.name = 'Non-Color'
@@ -512,8 +562,12 @@ _MATS = {}
 def tile_material(kind, size=1024, tint=None, roughness_scale=1.0, name=None):
     """A material that repeats the baked `kind` texture set; use world_uv() on objects that wear it."""
     key = name or (kind if tint is None else f'{kind}_{tint}')
-    if key in _MATS and _MATS[key].name in bpy.data.materials:
-        return _MATS[key]
+    if key in _MATS:
+        try:
+            if _MATS[key].name in bpy.data.materials:
+                return _MATS[key]
+        except ReferenceError:   # removed by a scene reset between props
+            pass
     imgs = _bake_set(kind, size)
     mat = bpy.data.materials.new(key)
     mat.use_nodes = True
@@ -550,6 +604,15 @@ def tile_material(kind, size=1024, tint=None, roughness_scale=1.0, name=None):
     tn.image = imgs['normal']
     nm = g.node('ShaderNodeNormalMap', Color=tn.outputs['Color'])
     g.l.new(nm.outputs['Normal'], bsdf.inputs['Normal'])
+    if 'alpha' in imgs:
+        ta = g.node('ShaderNodeTexImage')
+        ta.image = imgs['alpha']
+        rnd = g.n.new('ShaderNodeMath')
+        rnd.operation = 'ROUND'   # glTF alphaMode MASK
+        sep = g.node('ShaderNodeSeparateColor', Color=ta.outputs['Color'])
+        g.l.new(sep.outputs[0], rnd.inputs[0])
+        g.l.new(rnd.outputs[0], bsdf.inputs['Alpha'])
+        mat.use_backface_culling = False
     bsdf.inputs['Metallic'].default_value = METALLIC.get(kind, 0.0)
     mat['tile_m'] = TILE.get(kind, 1.0)
     _MATS[key] = mat
