@@ -77,7 +77,7 @@ export function WashingTub() {
   return (
     <group position={SINK}>
       {/* brick platform with the steel tub, the brass tap on a pipe from the wall, soap and a scrubber */}
-      <Model name="kitchen" node="sink" />
+      <Model batch name="kitchen" node="sink" />
       <RigidBody type="fixed" colliders={false}>
         <CuboidCollider args={[0.57, 0.15, 0.57]} position={[0, 0.15, 0]} />
       </RigidBody>

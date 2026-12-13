@@ -36,19 +36,19 @@ export function Ground() {
       </RigidBody>
 
       {/* the plot, the murram lot with its worn bay lines, and the fields beyond (Blender terrain) */}
-      <Model name="terrain" node="plot" />
-      <Model name="terrain" node="lot" />
-      <Model name="terrain" node="bay_lines" />
-      <Model name="terrain" node="fields" />
+      <Model batch="noshadow" name="terrain" node="plot" />
+      <Model batch="noshadow" name="terrain" node="lot" />
+      <Model batch="noshadow" name="terrain" node="bay_lines" />
+      <Model batch="noshadow" name="terrain" node="fields" />
 
       {/* scenery (Blender): grass and stones, roadside trees, poles and wires, the village and horizon */}
-      <Model name="scenery" node="scatter" />
-      <Model name="scenery" node="roadtrees" />
-      <Model name="scenery" node="poles" />
-      <Model name="scenery" node="village" />
-      <Model name="scenery" node="treeline" />
-      <Model name="scenery" node="milestone" />
-      <Model name="scenery" node="yard" />
+      <Model batch="noshadow" name="scenery" node="scatter" />
+      <Model batch name="scenery" node="roadtrees" />
+      <Model batch="noshadow" name="scenery" node="poles" />
+      <Model batch="noshadow" name="scenery" node="village" />
+      <Model batch="noshadow" name="scenery" node="treeline" />
+      <Model batch name="scenery" node="milestone" />
+      <Model batch name="scenery" node="yard" />
       <RigidBody type="fixed" colliders={false}>
         {/* hand pump, firewood stack, drum and the milestone */}
         <CuboidCollider args={[0.25, 0.7, 0.25]} position={[-10.5, 0.7, 3]} />

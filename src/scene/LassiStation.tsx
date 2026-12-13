@@ -29,17 +29,17 @@ export function LassiStation() {
       {/* wooden stool */}
       <RigidBody type="fixed" colliders={false} position={MATKA}>
         <CuboidCollider args={[0.28, 0.4, 0.28]} position={[0, 0.4, 0]} />
-        <Model name="kitchen" node="patra" />
+        <Model batch name="kitchen" node="patra" />
       </RigidBody>
       <Interactable target="matka" position={[MATKA[0], MATKA[1] + 0.34, MATKA[2]]}>
-        <Model name="matka" />
+        <Model batch name="matka" />
         <MatkaContents />
         {/* muslin tied over the mouth until lassi is on the menu */}
         {!open && <Model name="kitchen" node="matka_cloth" position={[0, 0.58, 0]} />}
       </Interactable>
       {open && (
         <Interactable target="malai" position={MALAI}>
-          <Model name="kitchen" node="malai_bowl" />
+          <Model batch name="kitchen" node="malai_bowl" />
         </Interactable>
       )}
     </group>

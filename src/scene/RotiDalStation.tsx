@@ -47,7 +47,7 @@ export function RotiDalStation() {
         <RigidBody type="fixed" colliders={false}>
           <CuboidCollider args={[0.6, 0.5, 0.6]} position={[0, 0.5, 0]} />
         </RigidBody>
-        <Model name="tandoor" />
+        <Model batch name="tandoor" />
         <TandoorRotis />
         <pointLight position={[0, 1.4, 0]} color="#ff7a30" intensity={3} distance={4} />
       </Interactable>
@@ -55,10 +55,10 @@ export function RotiDalStation() {
       {/* dough: paraat on a low wooden table beside the tandoor */}
       <RigidBody type="fixed" colliders={false} position={[4.5, 0.2, 4.3]}>
         <CuboidCollider args={[0.46, 0.35, 0.36]} position={[0, 0.35, 0]} />
-        <Model name="kitchen" node="dough_table" />
+        <Model batch name="kitchen" node="dough_table" />
       </RigidBody>
       <Interactable target="dough" position={[4.5, 0.9, 4.3]}>
-        <Model name="paraat" />
+        <Model batch name="paraat" />
       </Interactable>
 
       {/* dal: brass handi on a clay chulha */}
@@ -66,9 +66,9 @@ export function RotiDalStation() {
         <RigidBody type="fixed" colliders={false}>
           <CuboidCollider args={[0.3, 0.3, 0.3]} position={[0, 0.3, 0]} />
         </RigidBody>
-        <Model name="chulha" />
+        <Model batch name="chulha" />
         <Interactable target="dal_pot" position={[0, 0.32, 0]}>
-          <Model name="handi" />
+          <Model batch name="handi" />
           <DalSurface />
         </Interactable>
         <pointLight position={[0, 0.2, -0.3]} color="#ff6a20" intensity={1} distance={1.5} />
@@ -77,9 +77,9 @@ export function RotiDalStation() {
       {/* tadka: ghee tin and an iron ladle on a stool next to the chulha */}
       <Interactable target="tadka" position={[0.35, 0.2, 4.7]}>
         {/* a cane mooda with the ghee tin and the iron karchi laid across it */}
-        <Model name="kitchen" node="mooda" />
-        <Model name="kitchen" node="ghee_tin" position={[-0.07, 0.45, 0]} />
-        <Model name="kitchen" node="karchi" position={[0.0, 0.45, 0.07]} rotation={[0, -0.5, 0]} />
+        <Model batch name="kitchen" node="mooda" />
+        <Model batch name="kitchen" node="ghee_tin" position={[-0.07, 0.45, 0]} />
+        <Model batch name="kitchen" node="karchi" position={[0.0, 0.45, 0.07]} rotation={[0, -0.5, 0]} />
       </Interactable>
     </group>
   );

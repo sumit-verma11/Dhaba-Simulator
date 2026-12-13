@@ -26,9 +26,9 @@ function Charpai({ position, rotation = 0 }: { position: Vec3; rotation?: number
   return (
     <RigidBody type="fixed" colliders={false} position={position} rotation={[0, rotation, 0]}>
       <CuboidCollider args={[1, 0.25, 0.5]} position={[0, 0.25, 0]} />
-      <Model name="charpai" />
+      <Model batch name="charpai" />
       {/* a wooden plank laid across as a table */}
-      <Model name="dhaba" node="plank" position={[0, 0.48, 0]} />
+      <Model batch name="dhaba" node="plank" position={[0, 0.48, 0]} />
     </RigidBody>
   );
 }
@@ -45,7 +45,7 @@ function TubeLight({ position, long = false }: { position: Vec3; long?: boolean 
   }, [glow, powered]);
   return (
     <group position={position}>
-      <Model name="dhaba" node={long ? 'tube_long' : 'tube_short'} />
+      <Model batch name="dhaba" node={long ? 'tube_long' : 'tube_short'} />
       <pointLight color="#dfffe8" intensity={powered ? 4 : 0} distance={9} position={[0, -0.2, 0]} />
     </group>
   );
@@ -55,7 +55,7 @@ function Tree({ position }: { position: Vec3 }) {
   return (
     <RigidBody type="fixed" colliders={false} position={position}>
       <CuboidCollider args={[0.45, 2, 0.45]} position={[0, 2, 0]} />
-      <Model name="dhaba" node="tree" />
+      <Model batch name="dhaba" node="tree" />
     </RigidBody>
   );
 }
@@ -66,7 +66,7 @@ function ThaliStack() {
   return (
     <>
       {Array.from({ length: clean }, (_, i) => (
-        <Model key={i} name="thali" position={[0, i * 0.03, 0]} />
+        <Model batch="dishes" key={i} name="thali" position={[0, i * 0.03, 0]} />
       ))}
     </>
   );
@@ -76,7 +76,7 @@ export function Dhaba() {
   return (
     <group>
       {/* the building itself (slab, walls, counter, posts, rafters) is one Blender piece; colliders are invisible */}
-      <Model name="dhaba" node="shell" />
+      <Model batch name="dhaba" node="shell" />
       <RigidBody type="fixed" colliders={false}>
         <CuboidCollider args={[8, 0.1, 6]} position={[0, 0.1, 0]} />
         <CuboidCollider args={[8, 1.5, 0.125]} position={[0, 1.5, 5.9]} />

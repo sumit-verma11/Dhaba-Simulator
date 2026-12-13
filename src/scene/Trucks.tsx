@@ -25,12 +25,24 @@ function vehicleLod(scene: THREE.Object3D, name: string, far: number): THREE.LOD
   const low = scene.getObjectByName(`${name}_lod`);
   if (!near || !low) throw new Error(`vehicle model is missing ${name} or ${name}_lod`);
   lod.addLevel(near.clone(true), 0);
-  lod.addLevel(low.clone(true), far);
+  const lowCopy = low.clone(true);
+  lod.addLevel(lowCopy, far);
+  lod.userData.far = lowCopy;
   return lod;
 }
 
+/** Shadows only from the detailed level, and only where wanted (traffic on the road casts none). */
+function setShadows(lod: THREE.LOD, shadow: boolean) {
+  lod.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh) o.castShadow = shadow;
+  });
+  (lod.userData.far as THREE.Object3D).traverse((o) => {
+    if ((o as THREE.Mesh).isMesh) o.castShadow = false;
+  });
+}
+
 /** The truck model painted in one of the truck-art schemes. Faces +z. */
-export function TruckModel({ look, ...props }: { look: number } & ThreeElements['group']) {
+export function TruckModel({ look, shadow = true, ...props }: { look: number; shadow?: boolean } & ThreeElements['group']) {
   const { scene } = useGLTF(URL);
   const model = useMemo(() => {
     const c = vehicleLod(scene, 'truck', 28);
@@ -38,7 +50,6 @@ export function TruckModel({ look, ...props }: { look: number } & ThreeElements[
     c.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
-      mesh.castShadow = true;
       const swap = (m: THREE.Material) => {
         const mat = (m as THREE.MeshStandardMaterial).clone();
         if (mat.name === 'body') mat.color.set(paint.body);
@@ -51,8 +62,9 @@ export function TruckModel({ look, ...props }: { look: number } & ThreeElements[
       };
       mesh.material = Array.isArray(mesh.material) ? mesh.material.map(swap) : swap(mesh.material);
     });
+    setShadows(c, shadow);
     return c;
-  }, [scene, look]);
+  }, [scene, look, shadow]);
   return <primitive object={model} {...props} />;
 }
 
@@ -60,7 +72,7 @@ const CAR_COLOURS = ['#c62828', '#fafafa', '#1565c0', '#9e9e9e', '#2e7d32', '#21
 const BIKE_COLOURS = ['#1565c0', '#b71c1c', '#212121', '#6a1b9a', '#ef6c00'];
 
 /** A small car or a motorbike, recoloured by `look`. Faces +z. */
-export function SmallVehicle({ kind, look }: { kind: 'car' | 'bike'; look: number }) {
+export function SmallVehicle({ kind, look, shadow = true }: { kind: 'car' | 'bike'; look: number; shadow?: boolean }) {
   const { scene } = useGLTF(kind === 'car' ? CAR_URL : BIKE_URL);
   const model = useMemo(() => {
     const c = vehicleLod(scene, kind === 'car' ? 'car' : 'motorbike', kind === 'car' ? 22 : 14);
@@ -68,7 +80,6 @@ export function SmallVehicle({ kind, look }: { kind: 'car' | 'bike'; look: numbe
     c.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
-      mesh.castShadow = true;
       const swap = (m: THREE.Material) => {
         const mat = (m as THREE.MeshStandardMaterial).clone();
         if (mat.name === 'body') mat.color.set(colours[Math.abs(look) % colours.length]);
@@ -76,14 +87,15 @@ export function SmallVehicle({ kind, look }: { kind: 'car' | 'bike'; look: numbe
       };
       mesh.material = Array.isArray(mesh.material) ? mesh.material.map(swap) : swap(mesh.material);
     });
+    setShadows(c, shadow);
     return c;
-  }, [scene, kind, look]);
+  }, [scene, kind, look, shadow]);
   return <primitive object={model} />;
 }
 
 /** Any vehicle model by kind. Faces +z. */
-export function VehicleModel({ kind, look }: { kind: VehicleKind; look: number }) {
-  return kind === 'truck' ? <TruckModel look={look} /> : <SmallVehicle kind={kind} look={look} />;
+export function VehicleModel({ kind, look, shadow = true }: { kind: VehicleKind; look: number; shadow?: boolean }) {
+  return kind === 'truck' ? <TruckModel look={look} shadow={shadow} /> : <SmallVehicle kind={kind} look={look} shadow={shadow} />;
 }
 
 

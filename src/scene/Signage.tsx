@@ -41,7 +41,7 @@ export function Signboard() {
     face.emissiveIntensity = 0.25;
     face.needsUpdate = true;
   }, [face, map]);
-  return <Model name="dhaba" node="signboard" />;
+  return <Model batch name="dhaba" node="signboard" />;
 }
 
 /** A sodium street lamp at the lot entrance; it switches on after dusk. */
@@ -56,7 +56,7 @@ export function StreetLamp({ position }: { position: [number, number, number] })
   });
   return (
     <group position={position}>
-      <Model name="dhaba" node="street_lamp" />
+      <Model batch name="dhaba" node="street_lamp" />
       <pointLight ref={light} position={[1.2, 6.6, 0]} color="#ffa64d" intensity={0} distance={24} decay={1.6} />
     </group>
   );

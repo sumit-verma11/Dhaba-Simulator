@@ -232,7 +232,7 @@ def thali():
         prof += [(r + 0.002, 0.008), (r, 0.0072), (r - 0.002, 0.008)]
     prof = prof[:8] + sorted(prof[8:], key=lambda p: -p[0]) + [(0.0, 0.008)]
     wear = lambda co, n: tuple([0.85 + 0.15 * n3(co, 40)] * 3)
-    parts = [L('plate', prof, steel, seg=64, paint=wear)]
+    parts = [L("plate", prof, steel, seg=40, paint=wear)]
     for i in range(3):
         a = math.radians(110 + i * 55)
         parts.append(L(f'katori{i}', [(0.0, 0.008), (0.028, 0.008), (0.031, 0.01), (0.041, 0.037), (0.0435, 0.04),

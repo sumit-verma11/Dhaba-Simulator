@@ -30,22 +30,22 @@ export function Roof() {
   const repairs = useGame((s) => s.kitchen.estate.repairs);
   return (
     <group>
-      <Model name="dhaba" node="roof_kitchen" />
+      <Model batch name="dhaba" node="roof_kitchen" />
       {ROOF_SECTIONS.map(([a, b], i) => {
         const w = b - a;
         const cx = (a + b) / 2;
-        if (roof[i] !== 'broken') return <Model key={i} name="dhaba" node={`s${i}_${roof[i] === 'new' ? 'new' : 'old'}`} />;
+        if (roof[i] !== 'broken') return <Model batch key={i} name="dhaba" node={`s${i}_${roof[i] === 'new' ? 'new' : 'old'}`} />;
         const nailed = repairs[i] ?? 0;
         return (
           <group key={i}>
             <Model name="tin_sheet" position={[cx - w * 0.25, roofY(-0.4) - 0.05, -0.4]} rotation={[Math.PI + 0.25, 0, 0.1 * i]} scale={[1, 1.1, 1]} />
             {i % 2 === 1 && <Model name="tin_sheet" position={[cx + w * 0.2, roofY(-1) - 0.05, -1]} rotation={[Math.PI + 0.6, 0.3, -0.2]} />}
             {Array.from({ length: Math.min(3, nailed) }, (_, k) => (
-              <Model key={k} name="dhaba" node={`s${i}_third${k}`} />
+              <Model batch key={k} name="dhaba" node={`s${i}_third${k}`} />
             ))}
             <Interactable target={`roof${i}`} position={[cx, 0, ROOF_Z[0] + 0.15]}>
               <group rotation={[-0.25, 0, 0]}>
-                <Model name="ladder" />
+                <Model batch name="ladder" />
               </group>
               <mesh position={[0, 1.5, 0.2]}>
                 <boxGeometry args={[0.8, 3, 0.5]} />
@@ -66,7 +66,7 @@ export function BrickWalls() {
   if (!brick) return null;
   return (
     <group>
-      <Model name="dhaba" node="brick_walls" />
+      <Model batch name="dhaba" node="brick_walls" />
       <RigidBody type="fixed" colliders={false}>
         <CuboidCollider args={[2.7, 0.48, 0.15]} position={[-5.4, 0.68, -6.05]} />
         <CuboidCollider args={[2.7, 0.48, 0.15]} position={[5.4, 0.68, -6.05]} />
@@ -126,7 +126,7 @@ export function GeneratorShed() {
   return (
     <group position={GEN as unknown as [number, number, number]}>
       {/* concrete pad and tin lean-to */}
-      <Model name="dhaba" node="gen_shed" />
+      <Model batch name="dhaba" node="gen_shed" />
       <RigidBody type="fixed" colliders={false}>
         <CuboidCollider args={[0.45, 0.4, 0.35]} position={[0, 0.5, 0]} />
       </RigidBody>
@@ -260,10 +260,10 @@ export function NonVegStation() {
     <group>
       {/* two-burner stove: handi on the left burner, the small tawa on the right */}
       <group position={[-4.15, COUNTER_Y, CZ]}>
-        <Model name="gas_stove" />
+        <Model batch name="gas_stove" />
         <Interactable target="handi" position={[-0.19, 0.13, 0]}>
           <group scale={0.62}>
-            <Model name="curry_handi" />
+            <Model batch name="curry_handi" />
             <HandiContents />
           </group>
           <mesh position={[0, 0.15, 0]}>
@@ -273,7 +273,7 @@ export function NonVegStation() {
         </Interactable>
         <Steam on={() => ['bhuna', 'simmer', 'ready'].includes(useGame.getState().kitchen.handi.stage)} position={[-0.19, 0.32, 0]} />
         <Interactable target="anda_tawa" position={[0.2, 0.14, 0]}>
-          <Model name="tawa" scale={0.62} />
+          <Model batch name="tawa" scale={0.62} />
           <OmeletteOnTawa />
           <mesh position={[0, 0.04, 0]}>
             <cylinderGeometry args={[0.17, 0.17, 0.1, 12]} />
@@ -296,11 +296,11 @@ export function NonVegStation() {
         </mesh>
       </Interactable>
       <Interactable target="bowl" position={[-3.08, COUNTER_Y, CZ - 0.08]}>
-        <Model name="mixing_bowl" />
+        <Model batch name="mixing_bowl" />
         <BowlContents />
       </Interactable>
       <Interactable target="pyaaz" position={[-2.8, COUNTER_Y, CZ + 0.14]}>
-        <Model name="pyaaz_plate" />
+        <Model batch name="pyaaz_plate" />
       </Interactable>
     </group>
   );

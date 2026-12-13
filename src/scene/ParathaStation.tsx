@@ -59,7 +59,7 @@ function TawaParathas() {
 
 /** A gamchha thrown over the paratha things until Bauji teaches parathas. */
 function Cover() {
-  return <Model name="kitchen" node="cover_cloth" position={[X, TOP, 2.45]} />;
+  return <Model batch name="kitchen" node="cover_cloth" position={[X, TOP, 2.45]} />;
 }
 
 export function ParathaStation() {
@@ -68,7 +68,7 @@ export function ParathaStation() {
   return (
     <group>
       {/* counter along the west wall (Blender; its open bays face the kitchen, +x) */}
-      <Model name="kitchen" node="paratha_counter" position={[X, 0.2, 2.5]} rotation={[0, -Math.PI / 2, 0]} />
+      <Model batch name="kitchen" node="paratha_counter" position={[X, 0.2, 2.5]} rotation={[0, -Math.PI / 2, 0]} />
       <RigidBody type="fixed" colliders={false}>
         <CuboidCollider args={[0.42, (TOP - 0.2) / 2 + 0.015, 1.33]} position={[X, 0.2 + (TOP - 0.2) / 2 + 0.015, 2.5]} />
       </RigidBody>
@@ -77,24 +77,24 @@ export function ParathaStation() {
       {open && (
         <>
           <Interactable target="dough" position={PARATHA_SPOTS.dough}>
-            <Model name="paraat" scale={0.8} />
+            <Model batch name="paraat" scale={0.8} />
           </Interactable>
           <Interactable target="aloo" position={PARATHA_SPOTS.aloo}>
-            <Model name="kitchen" node="aloo_bowl" />
+            <Model batch name="kitchen" node="aloo_bowl" />
             {aloo > 0 && <Model name="kitchen" node="aloo_filling" scale={[0.95, 0.4 + 0.6 * Math.min(1, aloo / 5), 0.95]} />}
           </Interactable>
           <Interactable target="belan" position={PARATHA_SPOTS.belan}>
-            <Model name="chakla" />
+            <Model batch name="chakla" />
           </Interactable>
           <Interactable target="tawa" position={PARATHA_SPOTS.tawa}>
-            <Model name="tawa" />
+            <Model batch name="tawa" />
             <TawaParathas />
           </Interactable>
           <Interactable target="ghee" position={PARATHA_SPOTS.ghee}>
-            <Model name="kitchen" node="ghee_tin" />
+            <Model batch name="kitchen" node="ghee_tin" />
           </Interactable>
           <Interactable target="makkhan" position={PARATHA_SPOTS.makkhan}>
-            <Model name="kitchen" node="makkhan_pot" />
+            <Model batch name="kitchen" node="makkhan_pot" />
           </Interactable>
         </>
       )}

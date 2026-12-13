@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
+import { registerBatch, unregisterBatch } from './batch';
 import { useFrame, type ThreeElements } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import { CuboidCollider, RigidBody } from '@react-three/rapier';
@@ -17,7 +18,14 @@ export type Look = { color?: string; roughness?: number; metalness?: number; opa
 
 /** A Blender model; `node` picks one named piece out of a multi-piece file (e.g. dhaba.glb's "shell").
  * `look` tints this copy (its materials are cloned once), for food and liquids whose colour follows state. */
-export function Model({ name, node, look, ...props }: { name: string; node?: string; look?: Look } & ThreeElements['group']) {
+export function Model({ name, node, look, batch, ...props }: {
+  name: string;
+  node?: string;
+  look?: Look;
+  /** static piece: merged into the world's batched meshes ('noshadow' for distant scenery, 'dishes' for
+   * the stacks of thalis and glasses whose count changes often) */
+  batch?: boolean | 'noshadow' | 'dishes';
+} & ThreeElements['group']) {
   const { scene } = useGLTF(model(name));
   const tinted = look !== undefined;
   const { clone, mats } = useMemo(() => {
@@ -28,7 +36,8 @@ export function Model({ name, node, look, ...props }: { name: string; node?: str
     c.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (mesh.isMesh) {
-        mesh.castShadow = true;
+        // static pieces cast shadows through the batch; small loose items (food, dishes, held things) do not
+        mesh.castShadow = !!batch;
         mesh.receiveShadow = true;
         if (tinted) {
           const m = (mesh.material as THREE.MeshStandardMaterial).clone();
@@ -38,7 +47,7 @@ export function Model({ name, node, look, ...props }: { name: string; node?: str
       }
     });
     return { clone: c, mats: own };
-  }, [scene, node, name, tinted]);
+  }, [scene, node, name, tinted, batch]);
   const key = look ? JSON.stringify(look) : '';
   useEffect(() => {
     if (!look) return;
@@ -55,9 +64,19 @@ export function Model({ name, node, look, ...props }: { name: string; node?: str
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mats, key]);
+  const wrapper = useRef<THREE.Group>(null);
+  useEffect(() => {
+    if (!batch || !wrapper.current) return;
+    const w = wrapper.current;
+    registerBatch(w, batch !== 'noshadow', batch === 'dishes' ? 'dishes' : 'world');
+    return () => {
+      unregisterBatch(w);
+      w.visible = true;
+    };
+  }, [batch, clone]);
   // the clone keeps its own node transform (meshopt stores dequantisation there); props go on a wrapper
   return (
-    <group {...props}>
+    <group ref={wrapper} {...props}>
       <primitive object={clone} />
     </group>
   );
@@ -141,7 +160,7 @@ function GlassesOnTray() {
   return (
     <>
       {TRAY_SPOTS.slice(0, clean).map(([x, z], i) => (
-        <Model key={i} name="chai_glass" position={[x, 0.01, z]} />
+        <Model batch="dishes" key={i} name="chai_glass" position={[x, 0.01, z]} />
       ))}
     </>
   );
@@ -151,14 +170,14 @@ export function ChaiStation() {
   return (
     <group>
       {/* kitchen counter along the back wall (Blender: cement bays with pans and a sack, tiles, kadappa top) */}
-      <Model name="kitchen" node="back_counter" position={[-3.5, 0.2, Z]} />
+      <Model batch name="kitchen" node="back_counter" position={[-3.5, 0.2, Z]} />
       <RigidBody type="fixed" colliders={false}>
         <CuboidCollider args={[2.53, (TOP - 0.2) / 2 + 0.015, 0.45]} position={[-3.5, 0.2 + (TOP - 0.2) / 2 + 0.015, Z]} />
       </RigidBody>
 
       {/* gas stove with the patila, and the cylinder below */}
       <group position={[-2.6, TOP + 0.03, Z]} rotation={[0, Math.PI, 0]}>
-        <Model name="gas_stove" />
+        <Model batch name="gas_stove" />
         <Interactable target="knob" position={[0.17, 0.05, 0.19]}>
           <mesh>
             <boxGeometry args={[0.12, 0.08, 0.06]} />
@@ -180,28 +199,28 @@ export function ChaiStation() {
           </group>
         </group>
       </group>
-      <Model name="gas_cylinder" position={[-1.4, 0.2, Z + 0.1]} />
+      <Model batch name="gas_cylinder" position={[-1.4, 0.2, Z + 0.1]} />
 
       {/* ingredients */}
       <Interactable target="leaves" position={[-4.7, TOP + 0.03, Z + 0.1]}>
-        <Model name="kitchen" node="jar_patti" />
+        <Model batch name="kitchen" node="jar_patti" />
       </Interactable>
       <Interactable target="sugar" position={[-4.4, TOP + 0.03, Z + 0.1]}>
-        <Model name="kitchen" node="jar_cheeni" />
+        <Model batch name="kitchen" node="jar_cheeni" />
       </Interactable>
       <Interactable target="ginger" position={[-4.05, TOP + 0.03, Z + 0.05]}>
-        <Model name="kitchen" node="ginger_basket" />
+        <Model batch name="kitchen" node="ginger_basket" />
       </Interactable>
       <Interactable target="milk" position={[-5.3, TOP + 0.03, Z + 0.1]}>
-        <Model name="milk_can" />
+        <Model batch name="milk_can" />
       </Interactable>
       <Interactable target="water" position={[-6.5, 0.2, Z - 0.3]}>
-        <Model name="kitchen" node="water_matka" />
+        <Model batch name="kitchen" node="water_matka" />
       </Interactable>
 
       {/* glasses on a steel tray */}
       <Interactable target="glasses" position={[-1.7, TOP + 0.03, Z - 0.05]}>
-        <Model name="kitchen" node="glass_tray" />
+        <Model batch name="kitchen" node="glass_tray" />
         <GlassesOnTray />
         <mesh position={[0, 0.06, 0]}>
           <boxGeometry args={[0.36, 0.14, 0.36]} />

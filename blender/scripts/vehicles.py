@@ -31,12 +31,53 @@ R = random.Random(31)
 V = Vector
 
 
+AVERAGE = {'wood_painted': (0.05, 0.16, 0.09, 1)}  # linear
+KEEP = {'body', 'crown', 'tarp', 'tailboard', 'sideart', 'glass_dark', 'headlamp', 'marker', 'taillamp', 'reflector', 'wood_painted'}
+
+
+def consolidate(o, keep=KEEP, metals=True):
+    """Fewer draw calls: every plain (untextured, non-glowing, not recoloured) material is baked into the
+    vertex colours and the faces moved onto one shared 'paint' or 'metal' material."""
+    me = o.data
+    paint = material('veh_paint', '#ffffff', roughness=0.6)
+    metal = material('veh_metal', '#ffffff', roughness=0.25, metallic=1.0)
+    for m in (paint, metal):
+        m.use_backface_culling = False
+    slots = [m for m in me.materials]
+    me.materials.append(paint)
+    me.materials.append(metal)
+    ip, im = len(me.materials) - 2, len(me.materials) - 1
+    col = me.color_attributes['Col']
+    for poly in me.polygons:
+        m = slots[poly.material_index] if poly.material_index < len(slots) else None
+        if m is None or m.name.split('.')[0] in keep or (m.name.startswith('veh_') and (metals or m.name.startswith('veh_paint'))):
+            continue
+        b = m.node_tree.nodes.get('Principled BSDF')
+        c = b.inputs['Base Color'].default_value if b else (0.8, 0.8, 0.8, 1)
+        if b and b.inputs['Base Color'].is_linked:   # textured: use the texture's average colour
+            c = AVERAGE.get(m.name.split('.')[0], (0.5, 0.5, 0.5, 1))
+        metallic = b.inputs['Metallic'].default_value if b else 0.0
+        for li in poly.loop_indices:
+            v = col.data[li].color
+            col.data[li].color = (v[0] * c[0], v[1] * c[1], v[2] * c[2], 1.0)
+        poly.material_index = im if (metallic > 0.5 and metals) else ip
+    # drop slots no face uses any more
+    used = {p.material_index for p in me.polygons}
+    for i in reversed(range(len(me.materials))):
+        if i not in used:
+            me.materials.pop(index=i)   # Blender shifts the faces' material indices itself
+    return o
+
+
 def with_lod(name, o, ratio):
     """The detailed piece plus a decimated far copy ('<name>_lod'), switched by distance in the game."""
+    consolidate(o)
     far = o.copy()
     far.data = o.data.copy()
     bpy.context.scene.collection.objects.link(far)
     far.name = far.data.name = f'{name}_lod'
+    # far away the glass and lamps need no material of their own either
+    consolidate(far, {'body', 'crown', 'tarp', 'tailboard', 'sideart'}, metals=False)
     dec = far.modifiers.new('dec', 'DECIMATE')
     dec.ratio = ratio
     bpy.ops.object.select_all(action='DESELECT')
@@ -104,7 +145,7 @@ def truck():
     tassel2 = M('tassel_b', '#121212', roughness=0.9)
     lemon = M('lemon', '#e8d23a', roughness=0.5)
     chilli = M('chilli', '#2f7a1f', roughness=0.5)
-    refl = M('reflector', '#ff2a10', roughness=0.2, emission='#ff2a10', strength=0.3)
+    refl = M('taillamp', '#b71c1c', roughness=0.3, emission='#ff1a1a', strength=0.8)
     tail = M('tailboard', '#ffffff', roughness=0.6)
     side = M('sideart', '#fefefe', roughness=0.62)
     dusty = lambda co, n: tuple([(0.75 if co.z < 0.9 else 0.95) * (0.88 + 0.12 * n3(co, 3))] * 3)

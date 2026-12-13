@@ -22,7 +22,7 @@ function TrafficVehicle({ id }: { id: number }) {
   });
   return (
     <group ref={ref}>
-      <VehicleModel kind={car.kind} look={car.look} />
+      <VehicleModel kind={car.kind} look={car.look} shadow={false} />
       {car.kind === 'bike' && <BikeRiders look={car.look} count={1} />}
       <Headlights kind={car.kind} />
     </group>
@@ -34,7 +34,7 @@ export function Highway() {
   return (
     <group>
       {/* carriageway, shoulders, patches, dashes, edge lines and verges (Blender terrain) */}
-      <Model name="terrain" node="road" />
+      <Model batch="noshadow" name="terrain" node="road" />
       {ids.map((id) => (
         <TrafficVehicle key={id} id={id} />
       ))}
