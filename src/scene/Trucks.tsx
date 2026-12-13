@@ -18,11 +18,22 @@ const URL = `${base}models/truck.glb`;
 const CAR_URL = `${base}models/car.glb`;
 const BIKE_URL = `${base}models/motorbike.glb`;
 
+/** A vehicle file's detailed piece and its decimated '_lod' piece, switched by distance. */
+function vehicleLod(scene: THREE.Object3D, name: string, far: number): THREE.LOD {
+  const lod = new THREE.LOD();
+  const near = scene.getObjectByName(name);
+  const low = scene.getObjectByName(`${name}_lod`);
+  if (!near || !low) throw new Error(`vehicle model is missing ${name} or ${name}_lod`);
+  lod.addLevel(near.clone(true), 0);
+  lod.addLevel(low.clone(true), far);
+  return lod;
+}
+
 /** The truck model painted in one of the truck-art schemes. Faces +z. */
 export function TruckModel({ look, ...props }: { look: number } & ThreeElements['group']) {
   const { scene } = useGLTF(URL);
   const model = useMemo(() => {
-    const c = scene.clone(true);
+    const c = vehicleLod(scene, 'truck', 28);
     const paint = lookFor(look);
     c.traverse((o) => {
       const mesh = o as THREE.Mesh;
@@ -52,7 +63,7 @@ const BIKE_COLOURS = ['#1565c0', '#b71c1c', '#212121', '#6a1b9a', '#ef6c00'];
 export function SmallVehicle({ kind, look }: { kind: 'car' | 'bike'; look: number }) {
   const { scene } = useGLTF(kind === 'car' ? CAR_URL : BIKE_URL);
   const model = useMemo(() => {
-    const c = scene.clone(true);
+    const c = vehicleLod(scene, kind === 'car' ? 'car' : 'motorbike', kind === 'car' ? 22 : 14);
     const colours = kind === 'car' ? CAR_COLOURS : BIKE_COLOURS;
     c.traverse((o) => {
       const mesh = o as THREE.Mesh;

@@ -22,7 +22,8 @@ export function RajuVisit() {
   const litres = useGame((s) => s.kitchen.pantry.rajuLitres);
   const { scene } = useGLTF(`${base}models/motorbike.glb`);
   const bike = useMemo(() => {
-    const c = scene.clone(true);
+    const c = new THREE.Group();
+    c.add(scene.getObjectByName('motorbike')!.clone(true)); // the detailed piece (he is always close by)
     c.traverse((o) => {
       const m = o as THREE.Mesh;
       if (m.isMesh) m.castShadow = true;
