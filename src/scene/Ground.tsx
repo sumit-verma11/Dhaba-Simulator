@@ -40,6 +40,22 @@ export function Ground() {
       <Model name="terrain" node="lot" />
       <Model name="terrain" node="bay_lines" />
       <Model name="terrain" node="fields" />
+
+      {/* scenery (Blender): grass and stones, roadside trees, poles and wires, the village and horizon */}
+      <Model name="scenery" node="scatter" />
+      <Model name="scenery" node="roadtrees" />
+      <Model name="scenery" node="poles" />
+      <Model name="scenery" node="village" />
+      <Model name="scenery" node="treeline" />
+      <Model name="scenery" node="milestone" />
+      <Model name="scenery" node="yard" />
+      <RigidBody type="fixed" colliders={false}>
+        {/* hand pump, firewood stack, drum and the milestone */}
+        <CuboidCollider args={[0.25, 0.7, 0.25]} position={[-10.5, 0.7, 3]} />
+        <CuboidCollider args={[0.5, 0.6, 0.75]} position={[-8.85, 0.6, 5.2]} />
+        <CuboidCollider args={[0.3, 0.45, 0.3]} position={[-9, 0.45, 6.6]} />
+        <CuboidCollider args={[0.3, 0.45, 0.15]} position={[-3.8, 0.45, -25]} />
+      </RigidBody>
     </group>
   );
 }
