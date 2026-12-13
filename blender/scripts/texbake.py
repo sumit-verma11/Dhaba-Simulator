@@ -26,7 +26,7 @@ RECIPE_VERSION = 4  # bump to re-bake every texture
 TILE = {
     'brick': 1.84, 'plaster': 2.0, 'plaster_pink': 2.0, 'concrete': 3.0, 'tin_old': 2.0, 'tin_new': 2.0,
     'wood': 1.2, 'wood_painted': 1.2, 'kadappa': 1.5, 'tile': 0.9, 'bark': 1.0, 'cement': 2.0,
-    'brick_raw': 1.84, 'signboard': 2.0, 'asphalt': 4.0, 'dirt': 4.0, 'clay': 0.6, 'gamchha': 0.6,
+    'brick_raw': 1.84, 'signboard': 2.0, 'asphalt': 4.0, 'dirt': 4.0, 'clay': 0.6, 'gamchha': 0.6, 'gravel': 3.0, 'field_mustard': 3.0, 'field_wheat': 3.0,
 }
 METALLIC = {'tin_old': 0.55, 'tin_new': 0.9}
 
@@ -358,12 +358,82 @@ def _gamchha(g):
     return col, 0.95, height, 0.15
 
 
+def _dirt(g):
+    """Dusty north-Indian earth: red-brown soil, pale dust drifts, pebbles, dry grass and cracked crust."""
+    big = g.noise(3, 5, 0.55)
+    col = g.mix(g.ramp(big, [(0.3, 0.0), (0.7, 1.0)]), '#9b8672', '#7a6754')
+    dust = g.ramp(g.noise(5, 6, 0.6, seed=3), [(0.45, 0.0), (0.7, 0.7)])
+    col = g.mix(dust, col, '#c2b5a0')
+    pebbles = g.ramp(g.voronoi(90, 2, out='Distance'), [(0.0, 1.0), (0.12, 0.0)])
+    pebcol = g.ramp(g.noise(40, 2, 0.5, seed=4), [(0.3, '#6f6458'), (0.7, '#b3a693')])
+    col = g.mix(g.math('MULTIPLY', pebbles, 0.8), col, pebcol)
+    grass = g.ramp(g.noise(30, 6, 0.7, seed=9), [(0.66, 0.0), (0.72, 1.0)])
+    col = g.mix(g.math('MULTIPLY', grass, g.ramp(g.noise(4, 3, 0.5, seed=11), [(0.4, 0.0), (0.7, 1.0)])), col, '#7c7a3e')
+    crack = g.ramp(g.voronoi(14, 6, feature='DISTANCE_TO_EDGE', out='Distance'), [(0.0, 1.0), (0.015, 0.0)])
+    crack = g.math('MULTIPLY', crack, g.ramp(g.noise(3, 2, 0.5, seed=8), [(0.55, 0.0), (0.65, 1.0)]))
+    col = g.mix(g.math('MULTIPLY', crack, 0.25), col, '#5a4a3a')
+    height = g.math('ADD', g.math('MULTIPLY', pebbles, 0.6), g.math('MULTIPLY', g.noise(60, 6, 0.65), 0.4))
+    height = g.math('SUBTRACT', height, g.math('MULTIPLY', crack, 0.2))
+    return col, 0.97, height, 0.8
+
+
+def _gravel(g):
+    """Compacted murram: orange-brown laterite with dense small stones, tyre-polished in places."""
+    stones = g.voronoi(160, 1, out='Distance')
+    st = g.ramp(stones, [(0.0, 1.0), (0.22, 0.0)])
+    stc = g.ramp(g.voronoi(160, 1, out='Color'), [(0.0, '#7a6b5c'), (0.5, '#a89580'), (1.0, '#5e5145')])
+    base = g.mix(g.ramp(g.noise(4, 5, 0.55), [(0.3, 0.0), (0.7, 1.0)]), '#8e7562', '#6e5a4a')
+    col = g.mix(st, base, stc)
+    oil = g.ramp(g.noise(2.5, 4, 0.5, seed=7), [(0.6, 0.0), (0.75, 0.5)])
+    col = g.mix(oil, col, '#3b2f27')
+    height = g.math('ADD', g.math('MULTIPLY', st, 0.8), g.math('MULTIPLY', g.noise(80, 5, 0.6), 0.2))
+    return col, g.math('SUBTRACT', 0.95, g.math('MULTIPLY', oil, 0.3)), height, 1.0
+
+
+def _asphalt(g):
+    """Highway asphalt: dark binder with grey aggregate, sun-faded, cracked, tar-sealed cracks and patches."""
+    agg = g.ramp(g.voronoi(260, 2, out='Distance'), [(0.0, 1.0), (0.25, 0.0)])
+    aggc = g.ramp(g.voronoi(260, 2, out='Color'), [(0.0, '#4a4a48'), (1.0, '#8a8884')])
+    base = g.mix(g.ramp(g.noise(3, 5, 0.55), [(0.3, 0.0), (0.7, 1.0)]), '#2e2e30', '#454547')
+    col = g.mix(g.math('MULTIPLY', agg, 0.7), base, aggc)
+    crack = g.ramp(g.voronoi(4, 5, feature='DISTANCE_TO_EDGE', out='Distance'), [(0.0, 1.0), (0.01, 0.0)])
+    crack = g.math('MULTIPLY', crack, g.ramp(g.noise(3, 2, 0.5, seed=6), [(0.5, 0.0), (0.6, 1.0)]))
+    seal = g.ramp(g.voronoi(4, 5, feature='DISTANCE_TO_EDGE', out='Distance'), [(0.0, 1.0), (0.03, 0.0)])
+    seal = g.math('MULTIPLY', seal, g.ramp(g.noise(2, 2, 0.5, seed=12), [(0.6, 0.0), (0.65, 1.0)]))
+    col = g.mix(g.math('MULTIPLY', seal, 0.8), col, '#141416')
+    col = g.mix(crack, col, '#1a1a1c')
+    height = g.math('SUBTRACT', g.math('MULTIPLY', agg, 0.7), g.math('MULTIPLY', crack, 0.6))
+    rough = g.math('SUBTRACT', 0.9, g.math('MULTIPLY', seal, 0.4))
+    return col, rough, height, 0.6
+
+
+def _field(g, mustard=True):
+    """A crop field seen from the road: furrow ridges along v with plants in rows over brown soil."""
+    u, v = g.uv()
+    rows = g.math('SINE', g.math('MULTIPLY', u, math.tau * 4))
+    ridge = g.math('ADD', g.math('MULTIPLY', rows, 0.5), 0.5)
+    soil = g.mix(g.ramp(g.noise(6, 4, 0.5), [(0.3, 0.0), (0.7, 1.0)]), '#7a5a3e', '#5e432e')
+    leaf = g.ramp(g.noise(50, 6, 0.65, seed=2, freq_v=20), [(0.3, 0.0), (0.6, 1.0)])
+    cover = g.math('MULTIPLY', g.ramp(ridge, [(0.25, 0.0), (0.6, 1.0)]), leaf)
+    green = '#4f7a2e' if mustard else '#9a9a48'
+    col = g.mix(cover, soil, green)
+    if mustard:
+        flowers = g.ramp(g.noise(120, 4, 0.6, seed=5), [(0.55, 0.0), (0.62, 1.0)])
+        col = g.mix(g.math('MULTIPLY', flowers, cover), col, '#e8c21c')
+    else:
+        heads = g.ramp(g.noise(140, 3, 0.6, seed=6, freq_v=40), [(0.5, 0.0), (0.6, 1.0)])
+        col = g.mix(g.math('MULTIPLY', heads, cover), col, '#d9b85a')
+    height = g.math('ADD', g.math('MULTIPLY', ridge, 0.6), g.math('MULTIPLY', leaf, 0.4))
+    return col, 0.95, height, 1.2
+
+
 RECIPES = {
     'brick': _brick, 'brick_raw': lambda g: _brick(g, raw=True), 'plaster': _plaster,
     'plaster_pink': lambda g: _plaster(g, '#e8b7a3', '#c99582'), 'concrete': _concrete, 'cement': _cement,
     'tin_old': _tin, 'tin_new': lambda g: _tin(g, new=True), 'wood': _wood,
     'wood_painted': lambda g: _wood(g, painted=True), 'kadappa': _kadappa, 'tile': _tile, 'bark': _bark,
-    'signboard': _signboard, 'clay': _clay, 'gamchha': _gamchha,
+    'signboard': _signboard, 'clay': _clay, 'gamchha': _gamchha, 'dirt': _dirt, 'gravel': _gravel,
+    'asphalt': _asphalt, 'field_mustard': _field, 'field_wheat': lambda g: _field(g, mustard=False),
 }
 
 

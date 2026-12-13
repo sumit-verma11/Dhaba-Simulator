@@ -21,25 +21,16 @@ function Carry({ what }: { what: Actor['carry'] }) {
     );
   if (what === 'pole')
     return (
-      <mesh position={[0.2, 1.45, 0.1]} rotation={[0.2, 0, 1.35]}>
-        <cylinderGeometry args={[0.03, 0.03, 3, 8]} />
-        <meshStandardMaterial color="#c2a160" roughness={0.7} />
-      </mesh>
+      <Model name="kitchen" node="bamboo_pole" position={[0.2, 1.45, 0.1]} rotation={[0.2, 0, 1.35]} />
     );
   if (what === 'briefcase')
     return (
-      <mesh position={[0.28, 0.75, 0]}>
-        <boxGeometry args={[0.08, 0.3, 0.42]} />
-        <meshStandardMaterial color="#2b1d14" roughness={0.4} />
-      </mesh>
+      <Model name="kitchen" node="briefcase" position={[0.28, 0.6, 0]} />
     );
   if (what === 'torch')
     return (
       <group position={[0.25, 1.05, 0.3]}>
-        <mesh rotation={[Math.PI / 2, 0, 0]}>
-          <cylinderGeometry args={[0.03, 0.025, 0.2, 10]} />
-          <meshStandardMaterial color="#222" />
-        </mesh>
+        <Model name="kitchen" node="torch" />
         <spotLight position={[0, 0, 0.1]} angle={0.5} penumbra={0.5} intensity={6} distance={14} color="#fff6d8" />
       </group>
     );

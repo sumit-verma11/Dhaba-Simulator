@@ -8,6 +8,7 @@ import { useGame } from '../game/store';
 import { sunElevation } from '../game/time';
 import { pose, usePerson } from './People';
 import { studentLook } from './looks';
+import { Model } from './ChaiStation';
 import { DEPART_SEC, DRIVE_SEC, PULL_OUT_T, type Truck, type VehicleKind } from '../game/customers';
 import { arrivalRoute, departureRoute, reverseRoute } from './layout';
 import { lookFor, sideTexture, tailboardTexture } from './truckArt';
@@ -216,10 +217,10 @@ function Indicator({ truck }: { truck: Truck }) {
   return (
     <group ref={ref} visible={false}>
       {[front, back].map((z) => (
-        <mesh key={z} position={[x, big ? 0.95 : 0.7, z]}>
-          <boxGeometry args={[0.12, 0.1, 0.06]} />
-          <meshBasicMaterial color="#ffa000" toneMapped={false} />
-        </mesh>
+        // an amber lens in a chrome bezel on the right flank, facing outward
+        <group key={z} position={[x, big ? 0.95 : 0.7, z]} rotation={[0, -Math.PI / 2, 0]}>
+          <Model name="kitchen" node="indicator" />
+        </group>
       ))}
     </group>
   );

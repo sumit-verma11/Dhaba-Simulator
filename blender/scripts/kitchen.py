@@ -711,6 +711,85 @@ def food(M):
     return out
 
 
+def held(M):
+    """Things carried in the hand: a brass lota of water, katoris of chai patti and cheeni, a knob of ginger,
+    an aluminium milk jug, a dough ball, a dollop of cream/butter."""
+    out = {}
+    lota = [(0.0, 0.0), (0.03, 0.0), (0.04, 0.012), (0.05, 0.04), (0.046, 0.065), (0.03, 0.08), (0.028, 0.09),
+            (0.034, 0.096), (0.03, 0.098), (0.024, 0.09), (0.024, 0.08), (0.0, 0.08)]
+    out['lota_water'] = join('lota_water', [lath('lw', lota, M['brass'], seg=28),
+                                            disc('lw_water', 0.024, M['water'], rings=2, sectors=20, y=0.088)])
+    kat = [(0.0, 0.0), (0.03, 0.0), (0.045, 0.035), (0.048, 0.04), (0.044, 0.04), (0.028, 0.006), (0.0, 0.006)]
+    for name, m, heap in (('katori_patti', M['patti'], 0.012), ('katori_sugar', M['sugar'], 0.01)):
+        out[name] = join(name, [lath(f'{name}_k', kat, M['steel'], seg=24),
+                                disc(f'{name}_fill', 0.04, m, rings=4, sectors=20, y=0.03,
+                                     height_fn=lambda t, a, h=heap: h * (1 - t * t) + 0.0015 * noise.noise(Vector((t * 12, a * 4, 3)))) ])
+    balls = [((0, 0.0, 0), 0.016, (1.3, 0.85, 1.0)), ((0.018, 0.002, 0.004), 0.012, (1.2, 0.8, 1.0)),
+             ((-0.016, 0.003, -0.004), 0.011, (1.3, 0.8, 0.9)), ((0.004, 0.008, 0.014), 0.009, (1.2, 0.8, 1.0))]
+    out['ginger_piece'] = join('ginger_piece', [blob('gp', balls, M['ginger'], res=0.003, budget=300,
+                                                     paint=lambda co, n: tuple([0.72 + 0.28 * n3(co, 90)] * 3))])
+    jug = [(0.0, 0.0), (0.04, 0.0), (0.042, 0.01), (0.042, 0.1), (0.046, 0.105), (0.044, 0.108), (0.039, 0.1), (0.038, 0.01), (0.0, 0.01)]
+    milk = mat('k_milk', '#f7f3ea', roughness=0.35)
+    out['milk_jug'] = join('milk_jug', [lath('mj', jug, M['alu'], seg=28),
+                                        disc('mj_milk', 0.038, milk, rings=2, sectors=20, y=0.085),
+                                        cyl('mj_handle', 0.005, (0.042, 0.03, 0), (0.06, 0.06, 0), M['alu'], seg=6),
+                                        cyl('mj_handle2', 0.005, (0.06, 0.06, 0), (0.044, 0.09, 0), M['alu'], seg=6)])
+    dough = mat('dough', '#e9d3a6', roughness=0.9)
+    out['dough_ball'] = join('dough_ball', [blob('db', [((0, 0.0, 0), 0.05, (1.05, 0.8, 1.0)), ((0.01, 0.018, 0.0), 0.028, (1, 0.6, 1))],
+                                                 dough, res=0.006, budget=500,
+                                                 paint=lambda co, n: tuple([0.93 + 0.07 * n3(co, 80)] * 3))])
+    cream = mat('dollop', '#fff1c4', roughness=0.6)
+    out['dollop'] = join('dollop', [blob('dl', [((0, 0.0, 0), 0.022, (1.1, 0.5, 1.1)), ((0.004, 0.008, 0.002), 0.013, (1, 0.7, 1)),
+                                                ((0.0, 0.014, 0.0), 0.007, (1, 1, 1))], cream, res=0.002, budget=300)])
+    return out
+
+
+def carried(M):
+    """Props carried in scenes, and the vehicle indicator lamp: a bamboo pole (3 m, along y), a leather
+    briefcase (handle up), a steel torch (beam along +z, lens 'torch_glow'), an amber indicator lens."""
+    out = {}
+    bamboo = mat('k_bamboo', '#c2a160', roughness=0.6)
+    node_m = mat('k_bamboo_node', '#9a7a40', roughness=0.7)
+    parts = [cyl('bp', 0.03, (0, -1.5, 0), (0, 1.5, 0), bamboo, seg=10,
+                 paint=lambda co, n: tuple([0.85 + 0.15 * n3(co, 3)] * 3))]
+    for k in range(7):  # nodes every ~45 cm
+        y = -1.35 + k * 0.45
+        parts.append(lath(f'bpn{k}', [(0.029, -0.012), (0.034, -0.004), (0.034, 0.004), (0.029, 0.012)], node_m, (0, y, 0), seg=10))
+    out['bamboo_pole'] = join('bamboo_pole', parts)
+    leather = mat('k_leather', '#2b1d14', roughness=0.45)
+    brass = M['brass']
+    bc = [block('bc_body', (-0.04, 0.0, -0.21), (0.04, 0.3, 0.21), leather, bevel=0.012, seg=3,
+                paint=lambda co, n: tuple([0.85 + 0.15 * n3(co, 20)] * 3)),
+          block('bc_seam', (-0.041, 0.255, -0.205), (0.041, 0.262, 0.205), mat('k_leather_dark', '#1c130d', roughness=0.5))]
+    for z in (-0.12, 0.12):
+        bc.append(block(f'bc_clasp{z}', (-0.043, 0.24, z - 0.02), (0.043, 0.275, z + 0.02), brass, bevel=0.003))
+    bc.append(cyl('bc_h1', 0.008, (0, 0.3, -0.06), (0, 0.33, -0.05), leather, seg=8))
+    bc.append(cyl('bc_h2', 0.008, (0, 0.33, -0.05), (0, 0.33, 0.05), leather, seg=8))
+    bc.append(cyl('bc_h3', 0.008, (0, 0.33, 0.05), (0, 0.3, 0.06), leather, seg=8))
+    out['briefcase'] = join('briefcase', bc)
+    glow = mat('torch_glow', '#fff6d8', roughness=0.1, emission='#fff6d8', strength=4.0)
+    tb = mat('k_torch', '#222222', roughness=0.35, metallic=0.6)
+    torch = [cyl('tc_body', 0.022, (0, 0, -0.1), (0, 0, 0.06), tb, seg=16),
+             lath('tc_head', [(0.0, 0.0), (0.022, 0.0), (0.032, 0.035), (0.033, 0.04), (0.0, 0.04)], tb, (0, 0, 0), seg=20)]
+    torch[1].data.transform(__import__('mathutils').Matrix.Rotation(-math.pi / 2, 4, 'X'))
+    torch[1].data.transform(__import__('mathutils').Matrix.Translation(T(0, 0, 0.06)))
+    torch.append(cyl('tc_lens', 0.029, (0, 0, 0.099), (0, 0, 0.101), glow, seg=20))
+    for k in range(6):  # grip rings
+        torch.append(lath(f'tc_ring{k}', [(0.0225, -0.003), (0.024, -0.003), (0.024, 0.003), (0.0225, 0.003)], M['steel'], (0, 0, 0), seg=16))
+        torch[-1].data.transform(__import__('mathutils').Matrix.Rotation(-math.pi / 2, 4, 'X'))
+        torch[-1].data.transform(__import__('mathutils').Matrix.Translation(T(0, 0, -0.08 + k * 0.022)))
+    out['torch'] = join('torch', torch)
+    amber = mat('indicator', '#ff9a1a', roughness=0.2, emission='#ffa000', strength=6.0)
+    chrome = mat('k_chrome', '#d8dadc', roughness=0.15, metallic=1.0)
+    ind = [block('in_bezel', (-0.065, -0.055, -0.035), (0.065, 0.055, 0.0), chrome, bevel=0.012, seg=3)]
+    lens = block('in_lens', (-0.055, -0.045, -0.06), (0.055, 0.045, -0.03), amber, bevel=0.012, seg=3)
+    for v in lens.data.vertices:  # domed lens with prism ridges
+        v.co.y -= 0.004 * math.cos(v.co.x * 40)
+    ind.append(lens)
+    out['indicator'] = join('indicator', ind)
+    return out
+
+
 def kitchen():
     M = mats()
     pieces = {}
@@ -735,6 +814,8 @@ def kitchen():
     pieces['cover_cloth'] = cover_cloth(M)
     pieces['matka_cloth'] = matka_cloth(M)
     pieces.update(food(M))
+    pieces.update(held(M))
+    pieces.update(carried(M))
     export_named('kitchen.glb', pieces)
 
 

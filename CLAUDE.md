@@ -9,7 +9,8 @@ The full design lives in the "Dhaba Simulator — Game Design & Architecture Doc
   (set `CHROME_PATH=/usr/bin/google-chrome` in Claude cloud sessions; screenshots land in `screenshots/`, git-ignored).
 - End-to-end: `npm run e2e` serves a trucker a full meal (chai, roti, dal); `npm run e2e:scenes` plays the cinematic scenes, trucks parking and departing; `npm run e2e:chapter2` orders supplies, serves a family parathas and lassi, hires Chotu and plays Tasty Tanu's arrival; `npm run e2e:chapter3` plays the monsoon chapter end to end (rain, storm, roof repair, generator, fridge, curry and omelette, the flood night, brick walls). All run in CI. `node tools/review-monsoon.mjs` takes monsoon review shots into /tmp.
 - Models: `npm run models` rebuilds every prop from `blender/scripts/props.py` (needs `pip install bpy`).
-- Textures: run the "Fetch Poly Haven assets" workflow (slot=keyword), `git pull`, then `npm run textures`.
+- Textures: procedural Blender node recipes in `blender/scripts/texbake.py`, baked in Cycles to tileable colour/roughness/normal sets (cached in `blender/.cache/`; delete a kind's files to re-bake). Surfaces get box-projected UVs in metres (`world_uv`) and vertex-colour grime (`paint_vertex`).
+- Multi-piece models: `dhaba.glb` (building, roof sections, walls, shed, tree, lamp, signboard), `kitchen.glb` (counters, stations, food states, held and carried props), `terrain.glb` (plot, lot, bay lines, fields, road), `fp.glb` (first-person hands). `<Model name node look>` picks a piece and tints a copy; `useModelMaterial` drives glow. Review exports with `python3 blender/scripts/render_glb.py` and held items with `node tools/review-held.mjs`.
 - Deploy: GitHub Actions → Cloudflare Pages on every push to `main`.
 
 ## Layout
